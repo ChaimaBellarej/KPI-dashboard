@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'">
+    <meta name="theme-color" content="#F7F9F5">
+    <title>Com&amp;Dev KPI</title>
+    <link rel="stylesheet" href="styles/style.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Navigation principale">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true"><span>C</span><i>&amp;</i><span>D</span></div>
+          <div class="brand-copy"><strong>Com&amp;Dev KPI</strong><span>Pilotage des équipes</span></div>
+        </div>
+
+        <nav class="main-nav">
+          <div class="nav-group">
+            <p class="nav-label">Navigation</p>
+            <button class="nav-item active" type="button" data-page="dashboard" data-title="Tableau de bord" aria-label="Tableau de bord" title="Tableau de bord"><span class="nav-icon" data-app-icon="dashboard" aria-hidden="true"></span><span>Tableau de bord</span></button>
+            <button class="nav-item" type="button" data-page="sprints" data-title="Sprints" aria-label="Sprints" title="Sprints"><span class="nav-icon" data-app-icon="sprint" aria-hidden="true"></span><span>Sprints</span></button>
+            <button class="nav-item" type="button" data-page="team" data-title="Équipe" aria-label="Équipe" title="Équipe"><span class="nav-icon" data-app-icon="users" aria-hidden="true"></span><span>Équipe</span></button>
+            <button class="nav-item" type="button" data-page="analysis" data-title="Analyse" aria-label="Analyse" title="Analyse"><span class="nav-icon" data-app-icon="analysis" aria-hidden="true"></span><span>Analyse</span></button>
+            <button class="nav-item" type="button" data-page="settings" data-title="Paramètres" aria-label="Paramètres" title="Paramètres"><span class="nav-icon" data-app-icon="settings" aria-hidden="true"></span><span>Paramètres</span></button>
+          </div>
+        </nav>
+
+        <div class="sidebar-footer"><span>Com&amp;Dev KPI</span><span id="app-version">v1.0.0</span></div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <div class="page-heading"><span class="eyebrow">Espace de pilotage</span><h1 id="page-title">Tableau de bord</h1><p id="page-subtitle">Vue synthétique du sprint et de la performance de l’équipe</p></div>
+          <div class="topbar-actions">
+            <label class="search-box" hidden><span class="search-icon" data-app-icon="search" aria-hidden="true"></span><span class="sr-only">Rechercher</span><input id="dashboard-search" type="search" placeholder="Rechercher un ticket…" autocomplete="off"><kbd>Ctrl K</kbd></label>
+            <button class="refresh-button" id="refresh-button" type="button"><span class="refresh-icon" data-app-icon="refresh" aria-hidden="true"></span><span class="refresh-label">Actualiser</span></button>
+            <div class="user-area"><div class="avatar" aria-hidden="true">AM</div><div><strong>Alex Martin</strong><span>Administrateur</span></div><span class="chevron" data-app-icon="chevronDown" aria-hidden="true"></span></div>
+          </div>
+        </header>
+
+        <section class="global-context-bar" aria-label="Filtres de pilotage">
+          <div class="global-context-title"><span data-app-icon="sliders" aria-hidden="true"></span><div><strong>Filtres de pilotage</strong><small>Sprint et périmètre actifs</small></div></div>
+          <label class="global-sprint-filter"><span>Sprint</span><select id="global-sprint-select" aria-label="Sélectionner le sprint"></select></label>
+          <div class="global-platform-filter"><span>Périmètre</span><div class="platform-segmented-control" role="group" aria-label="Sélectionner le périmètre global"><button type="button" data-global-platform="All"><span data-app-icon="globe"></span>Global</button><button type="button" data-global-platform="Web"><span data-app-icon="web"></span>Web</button><button type="button" data-global-platform="Mobile"><span data-app-icon="mobile"></span>Mobile</button></div></div>
+          <button class="global-context-reset" id="global-context-reset" type="button"><span data-app-icon="reset" aria-hidden="true"></span>Réinitialiser</button>
+        </section>
+
+        <section class="content" id="page-content" aria-live="polite"></section>
+      </main>
+    </div>
+
+    <script src="scripts/iconService.js"></script>
+    <script src="services/fakeDataService.js"></script>
+    <script src="services/appStateService.js"></script>
+    <script src="services/sprintKpiService.js"></script>
+    <script src="scripts/teamCapacity.js"></script>
+    <script src="scripts/analysisView.js"></script>
+    <script src="scripts/navigation.js"></script>
+    <script src="scripts/renderer.js"></script>
+  </body>
+</html>
