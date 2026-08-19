@@ -217,6 +217,51 @@
     };
   }
 
+  function aggregateSelectedSprintMetric(sprints, platform = 'All') {
+    const summaries = sprints.map((sprint) => platform === 'All' ? sprint : sprint.platforms?.[platform] || {});
+    const sumValue = (getter) => summaries.reduce((total, summary, index) => total + Number(getter(summary, sprints[index]) || 0), 0);
+    const plannedStoryPoints = sumValue((summary) => summary.plannedPoints);
+    const deliveredStoryPoints = sumValue((summary) => summary.deliveredPoints);
+    const tickets = {
+      toDo: sumValue((summary) => summary.tickets?.toDo),
+      inProgress: sumValue((summary) => summary.tickets?.inProgress),
+      testing: sumValue((summary) => summary.tickets?.testing),
+      done: sumValue((summary) => summary.tickets?.done),
+      blocked: sumValue((summary) => summary.tickets?.blocked),
+    };
+    const criticalBugs = platform === 'All'
+      ? sprints.reduce((total, sprint) => total + Number(sprint.platforms?.Web?.criticalBugs || 0) + Number(sprint.platforms?.Mobile?.criticalBugs || 0), 0)
+      : sumValue((summary) => summary.criticalBugs);
+    return {
+      platform,
+      plannedStoryPoints,
+      deliveredStoryPoints,
+      remainingStoryPoints: Math.max(plannedStoryPoints - deliveredStoryPoints, 0),
+      completionRate: plannedStoryPoints ? Math.round((deliveredStoryPoints / plannedStoryPoints) * 100) : 0,
+      ticketsBlocked: tickets.blocked,
+      openBugs: sumValue((summary) => summary.openBugs),
+      criticalBugs,
+      tickets,
+    };
+  }
+
+  function renderMultiSprintAnalysis(data, context) {
+    state.selectedAlert = null;
+    const selectedSprints = data.sprints.filter((sprint) => context.sprintIds.includes(sprint.id));
+    const epic = data.epics.find((item) => item.id === context.epicId) || data.epics[0];
+    const platformKpis = {
+      All: aggregateSelectedSprintMetric(selectedSprints, 'All'),
+      Web: aggregateSelectedSprintMetric(selectedSprints, 'Web'),
+      Mobile: aggregateSelectedSprintMetric(selectedSprints, 'Mobile'),
+    };
+    const scopedMetric = platformKpis[context.platform] || platformKpis.All;
+    const healthScore = Math.max(0, Math.min(100, 100 - (scopedMetric.criticalBugs * 8) - (scopedMetric.ticketsBlocked * 7) - Math.max(0, 85 - scopedMetric.completionRate)));
+    const riskLabel = healthScore >= 85 ? 'Faible' : healthScore >= 70 ? 'Modéré' : 'Élevé';
+    const metrics = { platformKpis };
+
+    document.getElementById('page-content').innerHTML = `<section class="module-page analysis-page page-enter"><header class="analysis-page-header"><div><span class="module-kicker">${epic.key} · ${context.platform === 'All' ? 'Global' : context.platform}</span><h2>Analyse consolidée</h2><p>${selectedSprints.length} sprints sélectionnés pour l’Epic ${epic.name}.</p></div></header><div class="analysis-risk-summary"><article class="analysis-risk-lead"><span>Risque consolidé de l’Epic</span><strong class="${riskLabel === 'Faible' ? 'stable' : 'warning'}">${riskLabel}</strong><p>Score de santé : ${healthScore}/100, calculé sur la complétion, les blocages et les bugs critiques.</p></article><div class="analysis-risk-facts aggregate"><button type="button" disabled><span>${icon('storyPoints')}</span><small>Points livrés</small><strong>${scopedMetric.deliveredStoryPoints}</strong><em>sur ${scopedMetric.plannedStoryPoints}</em></button><button type="button" disabled><span>${icon('percentage')}</span><small>Complétion</small><strong>${scopedMetric.completionRate}%</strong><em>périmètre consolidé</em></button><button type="button" disabled><span>${icon('blocked')}</span><small>Tickets bloqués</small><strong>${scopedMetric.ticketsBlocked}</strong><em>total agrégé</em></button><button type="button" disabled><span>${icon('bug')}</span><small>Bugs ouverts</small><strong>${scopedMetric.openBugs}</strong><em>total agrégé</em></button></div></div>${createPlatformInsights(metrics, context.platform)}${createImpactUrgencyMatrix(data, context, true)}<div class="analysis-action-grid analysis-action-grid-simple"><article class="analysis-panel analysis-recommendations-panel"><div class="analysis-panel-heading"><div><span>Lecture consolidée</span><h3>Interprétation</h3><p>Les données individuelles restent disponibles pour un sprint unique.</p></div></div><div class="analysis-recommendations"><article class="analysis-recommendation info"><span>${icon('info')}</span><div><strong>${selectedSprints.length} sprints inclus dans le calcul</strong><p>Décochez des sprints dans les filtres de pilotage pour mesurer immédiatement leur influence sur les résultats.</p></div></article></div></article></div></section>`;
+  }
+
   function getSprintMetric(sprint, platform, data) {
     if (sprint.id === data.currentSprint.id) {
       const currentMetrics = window.SprintKpiService.calculateByPlatform(data.currentSprint, data.tickets, data.bugs);
@@ -332,13 +377,14 @@
     ].map((item) => ({ ...item, impact: getMatrixLevel(item, 'impact'), urgency: getMatrixLevel(item, 'urgency') }));
     const levels = ['high', 'medium', 'low'];
     const labels = { high: 'Forte', medium: 'Moyenne', low: 'Faible' };
+    const selectionLabel = context.sprintIds?.length > 1 ? `${context.sprintIds.length} sprints sélectionnés` : context.sprintId;
 
     const cells = levels.map((impact) => `<div class="analysis-matrix-row-label">${labels[impact]}</div>${['low', 'medium', 'high'].map((urgency) => {
       const cellItems = items.filter((item) => item.impact === impact && item.urgency === urgency);
       return `<div class="analysis-matrix-cell impact-${impact} urgency-${urgency}">${cellItems.map((item) => `<button type="button" data-analysis-item="item:${item.kind}:${item.data.id}" title="${item.data.title}"><span>${item.kind === 'bug' ? icon('bug') : icon('ticket')}</span>${item.data.id}</button>`).join('') || '<small>Aucun</small>'}</div>`;
     }).join('')}`).join('');
 
-    return `<section class="analysis-matrix-section"><div class="analysis-section-title"><div><span>Priorisation</span><h3>Matrice Impact × Urgence</h3></div><p>Les éléments en haut à droite nécessitent une action immédiate.</p></div>${isHistorical ? `<div class="analysis-matrix-unavailable">${icon('info')}<div><strong>Matrice détaillée indisponible pour ${context.sprintId}</strong><p>Les tickets et bugs historiques ne sont pas encore présents dans les données fictives.</p></div></div>` : `<div class="analysis-matrix-layout"><div class="analysis-matrix-axis impact">Impact</div><div class="analysis-matrix-corner"></div><div class="analysis-matrix-column-label">Faible</div><div class="analysis-matrix-column-label">Moyenne</div><div class="analysis-matrix-column-label">Forte</div>${cells}<div class="analysis-matrix-axis urgency">Urgence →</div></div><div class="analysis-matrix-legend"><span><i class="bug"></i>Bug ouvert</span><span><i class="ticket"></i>Ticket bloqué</span><small>Cliquez sur un élément pour afficher son détail.</small></div>`}</section>`;
+    return `<section class="analysis-matrix-section"><div class="analysis-section-title"><div><span>Priorisation</span><h3>Matrice Impact × Urgence</h3></div><p>Les éléments en haut à droite nécessitent une action immédiate.</p></div>${isHistorical ? `<div class="analysis-matrix-unavailable">${icon('info')}<div><strong>Matrice détaillée indisponible pour ${selectionLabel}</strong><p>Les tickets et bugs historiques ne sont pas encore présents dans les données fictives.</p></div></div>` : `<div class="analysis-matrix-layout"><div class="analysis-matrix-axis impact">Impact</div><div class="analysis-matrix-corner"></div><div class="analysis-matrix-column-label">Faible</div><div class="analysis-matrix-column-label">Moyenne</div><div class="analysis-matrix-column-label">Forte</div>${cells}<div class="analysis-matrix-axis urgency">Urgence →</div></div><div class="analysis-matrix-legend"><span><i class="bug"></i>Bug ouvert</span><span><i class="ticket"></i>Ticket bloqué</span><small>Cliquez sur un élément pour afficher son détail.</small></div>`}</section>`;
   }
 
   function createPlatformInsights(metrics, activePlatform) {
@@ -427,6 +473,10 @@
   function render() {
     const data = window.FakeDataService.getDashboardData();
     const context = window.AppStateService.getContext();
+    if (context.sprintIds.length > 1) {
+      renderMultiSprintAnalysis(data, context);
+      return;
+    }
     const selectedSprint = data.sprints.find((sprint) => sprint.id === context.sprintId) || data.sprints[0];
     const selectedSprintIndex = data.sprints.findIndex((sprint) => sprint.id === selectedSprint.id);
     const previousSprint = data.sprints[selectedSprintIndex + 1] || null;

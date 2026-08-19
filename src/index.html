@@ -20,7 +20,6 @@
           <div class="nav-group">
             <p class="nav-label">Navigation</p>
             <button class="nav-item active" type="button" data-page="dashboard" data-title="Tableau de bord" aria-label="Tableau de bord" title="Tableau de bord"><span class="nav-icon" data-app-icon="dashboard" aria-hidden="true"></span><span>Tableau de bord</span></button>
-            <button class="nav-item" type="button" data-page="sprints" data-title="Sprints" aria-label="Sprints" title="Sprints"><span class="nav-icon" data-app-icon="sprint" aria-hidden="true"></span><span>Sprints</span></button>
             <button class="nav-item" type="button" data-page="team" data-title="Équipe" aria-label="Équipe" title="Équipe"><span class="nav-icon" data-app-icon="users" aria-hidden="true"></span><span>Équipe</span></button>
             <button class="nav-item" type="button" data-page="analysis" data-title="Analyse" aria-label="Analyse" title="Analyse"><span class="nav-icon" data-app-icon="analysis" aria-hidden="true"></span><span>Analyse</span></button>
             <button class="nav-item" type="button" data-page="settings" data-title="Paramètres" aria-label="Paramètres" title="Paramètres"><span class="nav-icon" data-app-icon="settings" aria-hidden="true"></span><span>Paramètres</span></button>
@@ -41,8 +40,9 @@
         </header>
 
         <section class="global-context-bar" aria-label="Filtres de pilotage">
-          <div class="global-context-title"><span data-app-icon="sliders" aria-hidden="true"></span><div><strong>Filtres de pilotage</strong><small>Sprint et périmètre actifs</small></div></div>
-          <label class="global-sprint-filter"><span>Sprint</span><select id="global-sprint-select" aria-label="Sélectionner le sprint"></select></label>
+          <div class="global-context-title"><span data-app-icon="sliders" aria-hidden="true"></span><div><strong>Filtres de pilotage</strong><small>Epic, sprints et périmètre actifs</small></div></div>
+          <label class="global-epic-filter"><span>Epic</span><select id="global-epic-select" aria-label="Sélectionner l’Epic"></select></label>
+          <div class="global-sprints-filter"><span>Sprints</span><button type="button" id="global-sprints-toggle" aria-haspopup="true" aria-expanded="false"><span class="global-sprints-toggle-icon" data-app-icon="sprint" aria-hidden="true"></span><strong id="global-sprints-label">Sprints sélectionnés</strong><span class="global-sprints-chevron" data-app-icon="chevronDown" aria-hidden="true"></span></button><div class="global-sprints-popover" id="global-sprints-popover" hidden><div><strong>Sprints de l’Epic</strong><small>Décochez ceux à exclure des KPI.</small></div><div id="global-sprints-options"></div><p>Au moins un sprint doit rester sélectionné.</p></div></div>
           <div class="global-platform-filter"><span>Périmètre</span><div class="platform-segmented-control" role="group" aria-label="Sélectionner le périmètre global"><button type="button" data-global-platform="All"><span data-app-icon="globe"></span>Global</button><button type="button" data-global-platform="Web"><span data-app-icon="web"></span>Web</button><button type="button" data-global-platform="Mobile"><span data-app-icon="mobile"></span>Mobile</button></div></div>
           <button class="global-context-reset" id="global-context-reset" type="button"><span data-app-icon="reset" aria-hidden="true"></span>Réinitialiser</button>
         </section>

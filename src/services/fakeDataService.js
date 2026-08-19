@@ -64,6 +64,18 @@
         ],
       },
     ],
+    epics: [
+      {
+        id: 'EPIC-CX', key: 'CX-120', name: 'Parcours client omnicanal', status: 'En cours',
+        objective: 'Unifier l’identité, le catalogue et le parcours de souscription sur Web et Mobile.',
+        owner: 'Alex Martin', sprintIds: ['SPR-24', 'SPR-23', 'SPR-22'],
+      },
+      {
+        id: 'EPIC-CORE', key: 'CORE-48', name: 'Fiabilité du socle et des opérations', status: 'Terminé',
+        objective: 'Consolider la facturation, l’automatisation et le socle technique de livraison.',
+        owner: 'Noah Petit', sprintIds: ['SPR-21', 'SPR-20'],
+      },
+    ],
     currentSprint: {
       id: 'SPR-24',
       name: 'Sprint 24 — Expérience client',
@@ -99,6 +111,80 @@
       { id: 2, name: 'Émilie Laurent', initials: 'EL', role: 'QA Automation', teamPlatforms: ['Web'], capacityTests: 80, plannedTests: 72, testsExecuted: 72, successRate: 94, availabilityPercent: 100, activeTickets: 1, validatedBugs: 2, bugsFound: 4, automationRate: 84, scenariosAutomated: 67, coverage: 91, deliveredPoints: 0, platformStats: { Web: { ticketsTested: 6, bugsDetected: 2, bugsFixed: 1, rejected: 1 }, Mobile: { ticketsTested: 5, bugsDetected: 2, bugsFixed: 1, rejected: 0 } }, skills: ['Playwright', 'API Testing', 'CI/CD'], focus: 'Automatisation des non-régressions du tunnel client.', joinedAt: '2024-05-06' },
       { id: 3, name: 'Rayan Dubois', initials: 'RD', role: 'Testeur fonctionnel', teamPlatforms: ['Mobile'], capacityTests: 70, plannedTests: 58, testsExecuted: 58, successRate: 91, availabilityPercent: 90, activeTickets: 1, validatedBugs: 3, bugsFound: 5, automationRate: 42, scenariosAutomated: 29, coverage: 82, deliveredPoints: 0, platformStats: { Web: { ticketsTested: 4, bugsDetected: 1, bugsFixed: 1, rejected: 1 }, Mobile: { ticketsTested: 7, bugsDetected: 4, bugsFixed: 1, rejected: 2 } }, skills: ['Recette métier', 'Exploratoire', 'Mobile'], focus: 'Validation fonctionnelle des préférences et notifications.', joinedAt: '2025-01-20' },
     ],
+    // Historique individuel fictif utilisé par la page Équipe. Les valeurs sont
+    // conservées par sprint pour permettre une consolidation sur plusieurs sprints.
+    teamSprintStats: {
+      'SPR-24': {
+        developers: {
+          1: { capacity: 22, assigned: 23, delivered: 23, activeTickets: 0, blockedTickets: 0, commits: 48, pullRequests: 6, bugsLinked: 2, quality: 92 },
+          2: { capacity: 16, assigned: 15, delivered: 8, activeTickets: 2, blockedTickets: 1, commits: 42, pullRequests: 5, bugsLinked: 2, quality: 89 },
+          3: { capacity: 18, assigned: 11, delivered: 8, activeTickets: 1, blockedTickets: 0, commits: 37, pullRequests: 4, bugsLinked: 1, quality: 91 },
+          4: { capacity: 16, assigned: 15, delivered: 13, activeTickets: 1, blockedTickets: 0, commits: 35, pullRequests: 4, bugsLinked: 1, quality: 94 },
+          5: { capacity: 8, assigned: 0, delivered: 0, activeTickets: 0, blockedTickets: 0, commits: 31, pullRequests: 3, bugsLinked: 0, quality: 96 },
+        },
+        testers: {
+          1: { capacity: 80, assigned: 86, delivered: 86, activeTickets: 2, blockedTickets: 0, validatedBugs: 4, bugsFound: 7, successRate: 96 },
+          2: { capacity: 80, assigned: 72, delivered: 72, activeTickets: 1, blockedTickets: 0, validatedBugs: 2, bugsFound: 4, successRate: 94 },
+          3: { capacity: 70, assigned: 58, delivered: 58, activeTickets: 1, blockedTickets: 0, validatedBugs: 3, bugsFound: 5, successRate: 91 },
+        },
+      },
+      'SPR-23': {
+        developers: {
+          1: { capacity: 20, assigned: 18, delivered: 16, activeTickets: 1, blockedTickets: 0, commits: 43, pullRequests: 5, bugsLinked: 1, quality: 91 },
+          2: { capacity: 18, assigned: 17, delivered: 15, activeTickets: 1, blockedTickets: 0, commits: 46, pullRequests: 6, bugsLinked: 1, quality: 90 },
+          3: { capacity: 16, assigned: 13, delivered: 11, activeTickets: 0, blockedTickets: 0, commits: 34, pullRequests: 4, bugsLinked: 0, quality: 92 },
+          4: { capacity: 14, assigned: 12, delivered: 9, activeTickets: 1, blockedTickets: 0, commits: 30, pullRequests: 3, bugsLinked: 1, quality: 93 },
+          5: { capacity: 8, assigned: 4, delivered: 0, activeTickets: 0, blockedTickets: 0, commits: 27, pullRequests: 3, bugsLinked: 0, quality: 95 },
+        },
+        testers: {
+          1: { capacity: 80, assigned: 78, delivered: 75, activeTickets: 1, blockedTickets: 0, validatedBugs: 5, bugsFound: 5, successRate: 96 },
+          2: { capacity: 75, assigned: 68, delivered: 66, activeTickets: 1, blockedTickets: 0, validatedBugs: 3, bugsFound: 3, successRate: 97 },
+          3: { capacity: 65, assigned: 54, delivered: 51, activeTickets: 1, blockedTickets: 0, validatedBugs: 3, bugsFound: 4, successRate: 94 },
+        },
+      },
+      'SPR-22': {
+        developers: {
+          1: { capacity: 20, assigned: 17, delivered: 15, activeTickets: 0, blockedTickets: 0, commits: 41, pullRequests: 5, bugsLinked: 1, quality: 93 },
+          2: { capacity: 18, assigned: 15, delivered: 12, activeTickets: 1, blockedTickets: 0, commits: 39, pullRequests: 5, bugsLinked: 1, quality: 91 },
+          3: { capacity: 16, assigned: 14, delivered: 12, activeTickets: 0, blockedTickets: 0, commits: 45, pullRequests: 5, bugsLinked: 1, quality: 94 },
+          4: { capacity: 14, assigned: 11, delivered: 8, activeTickets: 1, blockedTickets: 0, commits: 28, pullRequests: 3, bugsLinked: 0, quality: 92 },
+          5: { capacity: 8, assigned: 3, delivered: 0, activeTickets: 0, blockedTickets: 0, commits: 25, pullRequests: 2, bugsLinked: 0, quality: 96 },
+        },
+        testers: {
+          1: { capacity: 78, assigned: 74, delivered: 71, activeTickets: 1, blockedTickets: 0, validatedBugs: 4, bugsFound: 6, successRate: 95 },
+          2: { capacity: 75, assigned: 70, delivered: 67, activeTickets: 0, blockedTickets: 0, validatedBugs: 4, bugsFound: 5, successRate: 96 },
+          3: { capacity: 65, assigned: 50, delivered: 46, activeTickets: 1, blockedTickets: 0, validatedBugs: 2, bugsFound: 3, successRate: 92 },
+        },
+      },
+      'SPR-21': {
+        developers: {
+          1: { capacity: 18, assigned: 15, delivered: 13, activeTickets: 0, blockedTickets: 0, commits: 36, pullRequests: 4, bugsLinked: 1, quality: 92 },
+          2: { capacity: 18, assigned: 16, delivered: 14, activeTickets: 0, blockedTickets: 0, commits: 44, pullRequests: 5, bugsLinked: 1, quality: 93 },
+          3: { capacity: 16, assigned: 13, delivered: 12, activeTickets: 0, blockedTickets: 0, commits: 32, pullRequests: 4, bugsLinked: 0, quality: 93 },
+          4: { capacity: 14, assigned: 12, delivered: 10, activeTickets: 0, blockedTickets: 0, commits: 29, pullRequests: 3, bugsLinked: 1, quality: 94 },
+          5: { capacity: 10, assigned: 5, delivered: 0, activeTickets: 0, blockedTickets: 0, commits: 34, pullRequests: 4, bugsLinked: 0, quality: 97 },
+        },
+        testers: {
+          1: { capacity: 80, assigned: 76, delivered: 74, activeTickets: 0, blockedTickets: 0, validatedBugs: 4, bugsFound: 5, successRate: 97 },
+          2: { capacity: 75, assigned: 66, delivered: 64, activeTickets: 0, blockedTickets: 0, validatedBugs: 3, bugsFound: 4, successRate: 97 },
+          3: { capacity: 65, assigned: 52, delivered: 49, activeTickets: 0, blockedTickets: 0, validatedBugs: 3, bugsFound: 4, successRate: 94 },
+        },
+      },
+      'SPR-20': {
+        developers: {
+          1: { capacity: 18, assigned: 14, delivered: 12, activeTickets: 0, blockedTickets: 0, commits: 33, pullRequests: 4, bugsLinked: 1, quality: 91 },
+          2: { capacity: 16, assigned: 14, delivered: 12, activeTickets: 0, blockedTickets: 0, commits: 38, pullRequests: 5, bugsLinked: 1, quality: 92 },
+          3: { capacity: 16, assigned: 12, delivered: 10, activeTickets: 0, blockedTickets: 0, commits: 30, pullRequests: 3, bugsLinked: 0, quality: 92 },
+          4: { capacity: 14, assigned: 11, delivered: 10, activeTickets: 0, blockedTickets: 0, commits: 27, pullRequests: 3, bugsLinked: 0, quality: 95 },
+          5: { capacity: 10, assigned: 6, delivered: 0, activeTickets: 0, blockedTickets: 0, commits: 41, pullRequests: 5, bugsLinked: 0, quality: 97 },
+        },
+        testers: {
+          1: { capacity: 76, assigned: 70, delivered: 67, activeTickets: 0, blockedTickets: 0, validatedBugs: 4, bugsFound: 5, successRate: 96 },
+          2: { capacity: 72, assigned: 64, delivered: 61, activeTickets: 0, blockedTickets: 0, validatedBugs: 3, bugsFound: 3, successRate: 96 },
+          3: { capacity: 62, assigned: 48, delivered: 45, activeTickets: 0, blockedTickets: 0, validatedBugs: 2, bugsFound: 3, successRate: 93 },
+        },
+      },
+    },
     commits: [
       { sha: 'a72f3c1', author: 'Lina Moreau', initials: 'LM', message: 'feat: finalise le parcours de souscription', repository: 'client-portal', minutesAgo: 18 },
       { sha: '9be48d2', author: 'Hugo Bernard', initials: 'HB', message: 'fix: sécurise le renouvellement des jetons SSO', repository: 'identity-api', minutesAgo: 42 },
@@ -277,6 +363,10 @@
     return clone(data.sprints);
   }
 
+  function getEpics() {
+    return clone(data.epics);
+  }
+
   function getProjects() {
     return clone(data.projects);
   }
@@ -302,6 +392,7 @@
     getTeam,
     getGithubActivity,
     getSprints,
+    getEpics,
     getProjects,
     getProjectById,
     getSprintById,

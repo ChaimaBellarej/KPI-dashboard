@@ -42,38 +42,96 @@
     });
   }
 
+  function getSprintPlatformKpis(data, sprint) {
+    return sprint.id === data.currentSprint.id
+      ? window.SprintKpiService.calculateByPlatform(data.currentSprint, data.tickets, data.bugs)
+      : getHistoricalPlatformKpis(sprint);
+  }
+
+  function aggregateKpis(metrics, platform) {
+    const sumMetric = (key) => metrics.reduce((total, item) => total + Number(item[key] || 0), 0);
+    const plannedStoryPoints = sumMetric('plannedStoryPoints');
+    const deliveredStoryPoints = sumMetric('deliveredStoryPoints');
+    return Object.freeze({
+      platform,
+      velocity: metrics.length ? Math.round(deliveredStoryPoints / metrics.length) : 0,
+      completionRate: plannedStoryPoints ? Math.round((deliveredStoryPoints / plannedStoryPoints) * 100) : 0,
+      plannedStoryPoints,
+      deliveredStoryPoints,
+      remainingStoryPoints: Math.max(plannedStoryPoints - deliveredStoryPoints, 0),
+      ticketsToDo: sumMetric('ticketsToDo'),
+      ticketsInProgress: sumMetric('ticketsInProgress'),
+      ticketsTesting: sumMetric('ticketsTesting'),
+      ticketsDone: sumMetric('ticketsDone'),
+      ticketsBlocked: sumMetric('ticketsBlocked'),
+      openBugs: sumMetric('openBugs'),
+      fixedBugs: sumMetric('fixedBugs'),
+      criticalBugs: sumMetric('criticalBugs'),
+      totalTickets: sumMetric('totalTickets'),
+    });
+  }
+
+  function aggregateBurndown(sprints) {
+    const length = Math.max(...sprints.map((sprint) => sprint.burndown?.length || 0), 0);
+    return Array.from({ length }, (_, index) => sprints.reduce((total, sprint) => {
+      const values = sprint.burndown || [];
+      return total + Number(values[index] ?? values.at(-1) ?? 0);
+    }, 0));
+  }
+
   function getDashboardContext(data) {
     const globalContext = window.AppStateService.getContext();
-    const sprintIndex = data.sprints.findIndex((sprint) => sprint.id === globalContext.sprintId);
-    const selectedSprint = data.sprints[sprintIndex] || data.sprints[0];
-    const previousSprint = data.sprints[sprintIndex + 1] || selectedSprint;
-    const isCurrentSprint = selectedSprint.id === data.currentSprint.id;
-    let kpis;
-    let platformKpis;
-
-    if (isCurrentSprint) {
-      platformKpis = window.SprintKpiService.calculateByPlatform(data.currentSprint, data.tickets, data.bugs);
-      kpis = platformKpis[globalContext.platform] || platformKpis.All;
-    } else {
-      kpis = createHistoricalKpis(null, 'All', selectedSprint);
-      platformKpis = Object.freeze({
-        All: kpis,
-        Web: createHistoricalKpis(selectedSprint.platforms?.Web, 'Web'),
-        Mobile: createHistoricalKpis(selectedSprint.platforms?.Mobile, 'Mobile'),
-      });
-      kpis = platformKpis[globalContext.platform] || platformKpis.All;
-    }
+    const epic = data.epics.find((item) => item.id === globalContext.epicId) || data.epics[0];
+    const selectedSprints = data.sprints.filter((sprint) => globalContext.sprintIds.includes(sprint.id));
+    const safeSprints = selectedSprints.length ? selectedSprints : [data.sprints[0]];
+    const metricSets = safeSprints.map((sprint) => getSprintPlatformKpis(data, sprint));
+    const platformKpis = Object.freeze({
+      All: aggregateKpis(metricSets.map((metrics) => metrics.All), 'All'),
+      Web: aggregateKpis(metricSets.map((metrics) => metrics.Web), 'Web'),
+      Mobile: aggregateKpis(metricSets.map((metrics) => metrics.Mobile), 'Mobile'),
+    });
+    const kpis = platformKpis[globalContext.platform] || platformKpis.All;
+    const newestSprint = safeSprints[0];
+    const oldestSprint = safeSprints.at(-1);
+    const oldestIndex = data.sprints.findIndex((sprint) => sprint.id === oldestSprint.id);
+    const previousSprints = data.sprints.slice(oldestIndex + 1, oldestIndex + 1 + safeSprints.length);
+    const previousMetricSets = previousSprints.map((item) => getSprintPlatformKpis(data, item));
+    const previousPlatformKpis = previousMetricSets.length ? Object.freeze({
+      All: aggregateKpis(previousMetricSets.map((metrics) => metrics.All), 'All'),
+      Web: aggregateKpis(previousMetricSets.map((metrics) => metrics.Web), 'Web'),
+      Mobile: aggregateKpis(previousMetricSets.map((metrics) => metrics.Mobile), 'Mobile'),
+    }) : platformKpis;
+    const previousVelocity = (previousPlatformKpis[globalContext.platform] || previousPlatformKpis.All).velocity;
+    const includesCurrentSprint = safeSprints.some((sprint) => sprint.id === data.currentSprint.id);
+    const isMultiSprint = safeSprints.length > 1;
+    const sprint = isMultiSprint ? {
+      ...newestSprint,
+      id: `${safeSprints.length} sprints`,
+      name: `${epic.key} — ${epic.name}`,
+      goal: epic.objective,
+      startDate: oldestSprint.startDate,
+      endDate: newestSprint.endDate,
+      plannedPoints: platformKpis.All.plannedStoryPoints,
+      deliveredPoints: platformKpis.All.deliveredStoryPoints,
+      burndown: aggregateBurndown(safeSprints),
+      previousVelocity,
+      daysRemaining: includesCurrentSprint ? data.currentSprint.daysRemaining : 0,
+    } : {
+      ...newestSprint,
+      previousVelocity,
+      daysRemaining: includesCurrentSprint ? data.currentSprint.daysRemaining : 0,
+    };
 
     return {
-      sprint: {
-        ...selectedSprint,
-        previousVelocity: previousSprint.deliveredPoints,
-        daysRemaining: isCurrentSprint ? data.currentSprint.daysRemaining : 0,
-      },
+      sprint,
+      selectedSprints: safeSprints,
+      selectedEpic: epic,
       kpis,
       platformKpis,
+      previousPlatformKpis,
       activePlatform: globalContext.platform,
-      isCurrentSprint,
+      isCurrentSprint: includesCurrentSprint,
+      isMultiSprint,
     };
   }
 
@@ -96,13 +154,13 @@
       </form>`;
   }
 
-  function createKpiCards(kpis, sprint, isCurrentSprint) {
+  function createKpiCards(kpis, sprint, isCurrentSprint, sprintCount = 1) {
     const velocityDelta = kpis.velocity - sprint.previousVelocity;
     const velocityTone = velocityDelta < 0 ? 'bad' : '';
     const cards = [
-      ['velocity', 'green', 'Vélocité', kpis.velocity, 'pts', formatSigned(velocityDelta, ' pts'), velocityTone, 'par rapport au sprint précédent', 'featured'],
+      ['velocity', 'green', sprintCount > 1 ? 'Vélocité moyenne' : 'Vélocité', kpis.velocity, 'pts', formatSigned(velocityDelta, ' pts'), velocityTone, sprintCount > 1 ? 'par rapport aux sprints antérieurs' : 'par rapport au sprint précédent', 'featured'],
       ['percentage', 'blue', 'Taux de complétion', kpis.completionRate, '%', `${kpis.deliveredStoryPoints}/${kpis.plannedStoryPoints}`, '', 'points livrés sur le périmètre', ''],
-      ['storyPoints', 'green', 'Story points livrés', kpis.deliveredStoryPoints, 'pts', formatSigned(velocityDelta), velocityTone, 'points terminés sur ce sprint', ''],
+      ['storyPoints', 'green', 'Story points livrés', kpis.deliveredStoryPoints, 'pts', sprintCount > 1 ? `${sprintCount} sprints` : formatSigned(velocityDelta), sprintCount > 1 ? '' : velocityTone, sprintCount > 1 ? 'total sur les sprints sélectionnés' : 'points terminés sur ce sprint', ''],
       ['blocked', 'orange', 'Tickets bloqués', kpis.ticketsBlocked, '', kpis.ticketsBlocked ? 'Action requise' : 'Stable', kpis.ticketsBlocked ? 'bad' : '', 'éléments nécessitant une décision', kpis.ticketsBlocked ? 'warning-card' : ''],
       ['bug', 'red', 'Bugs ouverts', kpis.openBugs, '', kpis.openBugs ? 'À surveiller' : 'Stable', kpis.openBugs ? 'bad' : '', 'anomalies encore non clôturées', kpis.openBugs ? 'danger-card' : ''],
     ];
@@ -169,28 +227,77 @@
       <div class="status-row"><span class="status-dot ${tone}"></span><span>${label}</span><progress class="mini-progress ${progressTone}" max="${maximum}" value="${count}">${count}</progress><strong>${count}</strong></div>`).join('');
   }
 
-  function createPlatformComparison(platformKpis, activePlatform) {
-    const cards = [
-      ['Web', 'Web', 'web', 'Portail et services web'],
-      ['Mobile', 'Mobile', 'mobile', 'Application mobile'],
-    ].filter(([key]) => activePlatform === 'All' || key === activePlatform);
+  function getHistoricalPlatformKpis(sprint) {
+    return {
+      All: createHistoricalKpis(null, 'All', sprint),
+      Web: createHistoricalKpis(sprint.platforms?.Web, 'Web'),
+      Mobile: createHistoricalKpis(sprint.platforms?.Mobile, 'Mobile'),
+    };
+  }
 
-    const content = cards.map(([key, label, iconName, caption]) => {
-      const metrics = platformKpis[key];
-      return `
-        <article class="platform-kpi-card ${key.toLowerCase()}">
-          <div class="platform-card-head"><span class="platform-icon">${icon(iconName)}</span><div><span>${caption}</span><h4>${label}</h4></div><strong>${metrics.completionRate}%</strong></div>
-          <progress max="100" value="${metrics.completionRate}">${metrics.completionRate}%</progress>
-          <div class="platform-points"><span><small>Planifiés</small><strong>${metrics.plannedStoryPoints}</strong></span><span><small>Livrés</small><strong>${metrics.deliveredStoryPoints}</strong></span><span><small>Restants</small><strong>${metrics.remainingStoryPoints}</strong></span></div>
-          <div class="platform-statuses"><span>${metrics.ticketsDone} Done</span><span>${metrics.ticketsTesting} Testing</span><span class="${metrics.ticketsBlocked ? 'is-alert' : ''}">${metrics.ticketsBlocked} bloqué${metrics.ticketsBlocked > 1 ? 's' : ''}</span><span class="${metrics.openBugs ? 'is-alert' : ''}">${metrics.openBugs} bugs</span></div>
-        </article>`;
+  function createDashboardBurndown(sprint, kpis, activePlatform) {
+    const sourceValues = sprint.burndown || [];
+    if (sourceValues.length < 2) return '<p class="sprint-chart-empty">Burndown indisponible pour ce sprint.</p>';
+    const ratio = activePlatform === 'All' ? 1 : kpis.plannedStoryPoints / Math.max(sprint.plannedPoints, 1);
+    const values = sourceValues.map((value) => Math.round(value * ratio));
+    values[0] = kpis.plannedStoryPoints;
+    const width = 640;
+    const height = 230;
+    const left = 48;
+    const right = 18;
+    const top = 20;
+    const bottom = 38;
+    const chartWidth = width - left - right;
+    const chartHeight = height - top - bottom;
+    const maximum = Math.max(kpis.plannedStoryPoints, ...values, 1);
+    const toX = (index) => left + ((index / (values.length - 1)) * chartWidth);
+    const toY = (value) => top + chartHeight - ((value / maximum) * chartHeight);
+    const actualPoints = values.map((value, index) => `${toX(index)},${toY(value)}`).join(' ');
+    const idealValues = values.map((value, index) => maximum * (1 - (index / (values.length - 1))));
+    const idealPoints = idealValues.map((value, index) => `${toX(index)},${toY(value)}`).join(' ');
+    const grid = [0, .25, .5, .75, 1].map((gridRatio) => {
+      const value = Math.round(maximum * gridRatio);
+      const y = toY(value);
+      return `<line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}"></line><text x="${left - 9}" y="${y + 4}">${value}</text>`;
     }).join('');
+    const points = values.map((value, index) => `<circle class="sprint-burndown-point" cx="${toX(index)}" cy="${toY(value)}" r="4"><title>Jour ${index + 1} : ${value} points restants</title></circle>`).join('');
+    const labels = values.map((value, index) => (index % 2 === 0 || index === values.length - 1) ? `<text class="sprint-burndown-day" x="${toX(index)}" y="${height - 10}">J${index + 1}</text>` : '').join('');
+    const scopeLabel = activePlatform === 'All' ? 'Reste réel' : `Reste estimé · ${activePlatform}`;
 
-    return `
-      <section class="platform-comparison-section">
-        <div class="dashboard-section-heading"><div><span>Suivi multi-plateforme</span><h3>${activePlatform === 'All' ? 'Résumé Web et Mobile' : `Résumé ${activePlatform}`}</h3></div><p>${activePlatform === 'All' ? 'Deux vues synthétiques pour repérer rapidement les écarts.' : 'Les indicateurs reflètent le périmètre global sélectionné.'}</p></div>
-        <div class="platform-kpi-grid">${content}</div>
-      </section>`;
+    return `<div class="sprint-burndown-wrap"><svg class="sprint-burndown-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Burndown ${activePlatform === 'All' ? 'global' : activePlatform} du ${sprint.id}"><g class="sprint-burndown-grid">${grid}</g><polyline class="sprint-burndown-ideal" points="${idealPoints}"><title>Trajectoire idéale de ${maximum} à 0 point</title></polyline><polyline class="sprint-burndown-actual" points="${actualPoints}"><title>${scopeLabel}</title></polyline>${points}${labels}</svg><div class="sprint-chart-legend"><span class="actual"><i></i>${scopeLabel}</span><span class="ideal"><i></i>Trajectoire idéale</span><strong class="${values.at(-1) > 0 ? 'warning' : 'stable'}">${values.at(-1)} pts restants</strong></div></div>`;
+  }
+
+  function createDashboardSprintCharts(sprint, kpis, platformKpis, previousPlatformKpis, activePlatform) {
+    const platforms = activePlatform === 'All' ? ['Web', 'Mobile'] : [activePlatform];
+    const platformRows = platforms.map((platformName) => {
+      const metrics = platformKpis[platformName];
+      const previousMetrics = previousPlatformKpis[platformName] || metrics;
+      const rateDelta = metrics.completionRate - previousMetrics.completionRate;
+      const tooltip = `${platformName} : ${metrics.deliveredStoryPoints} points livrés sur ${metrics.plannedStoryPoints}. Évolution ${rateDelta >= 0 ? '+' : ''}${rateDelta} points.`;
+      return `<div class="sprint-chart-row ${platformName.toLowerCase()} has-chart-tooltip" tabindex="0" data-chart-tooltip="${tooltip}"><div><span>${icon(platformName === 'Web' ? 'web' : 'mobile')} ${platformName}</span><strong>${metrics.completionRate}%</strong></div><progress max="100" value="${metrics.completionRate}">${metrics.completionRate}%</progress><small>${metrics.deliveredStoryPoints} / ${metrics.plannedStoryPoints} points livrés <b class="sprint-chart-delta ${rateDelta < 0 ? 'negative' : 'positive'}">${rateDelta >= 0 ? '+' : ''}${rateDelta} pts</b></small></div>`;
+    }).join('');
+    const statuses = [
+      ['To Do', 'todo', kpis.ticketsToDo],
+      ['En cours', 'progress', kpis.ticketsInProgress],
+      ['Testing', 'testing', kpis.ticketsTesting || 0],
+      ['Done', 'done', kpis.ticketsDone],
+      ['Bloqués', 'blocked', kpis.ticketsBlocked],
+    ];
+    const total = statuses.reduce((totalValue, status) => totalValue + status[2], 0);
+    let offset = 0;
+    const segments = statuses.map(([label, tone, count]) => {
+      const share = total ? (count / total) * 100 : 0;
+      const segment = `<circle class="sprint-donut-segment ${tone}" cx="21" cy="21" r="15.9155" stroke-dasharray="${share} ${100 - share}" stroke-dashoffset="${-offset}"><title>${label} : ${count}</title></circle>`;
+      offset += share;
+      return segment;
+    }).join('');
+    const legend = statuses.map(([label, tone, count]) => {
+      const share = total ? Math.round((count / total) * 100) : 0;
+      return `<span class="has-chart-tooltip" tabindex="0" data-chart-tooltip="${label} : ${count} ticket${count > 1 ? 's' : ''}, soit ${share}% du périmètre"><i class="${tone}"></i><small>${label}</small><strong>${count}</strong></span>`;
+    }).join('');
+    const scopeLabel = activePlatform === 'All' ? 'Global' : activePlatform;
+
+    return `<section class="dashboard-sprint-analytics" id="sprint-charts"><div class="dashboard-section-heading"><div><span>Pilotage du sprint</span><h3>Avancement et trajectoire</h3></div><p>${sprint.id} · Périmètre ${scopeLabel}</p></div><div class="sprint-charts-section"><article class="sprint-chart-card"><div class="sprint-chart-heading"><div><span>Story points</span><h4>${activePlatform === 'All' ? 'Avancement Web / Mobile' : `Avancement ${activePlatform}`}</h4></div><div class="platform-chart-legend">${platforms.map((platformName) => `<span class="${platformName.toLowerCase()}"><i></i>${platformName}</span>`).join('')}</div></div><div class="sprint-progress-chart">${platformRows}</div></article><article class="sprint-chart-card"><div class="sprint-chart-heading"><div><span>Workflow</span><h4>Répartition des statuts</h4></div><strong>${scopeLabel}</strong></div><div class="sprint-status-chart"><div class="sprint-donut"><svg viewBox="0 0 42 42" role="img" aria-label="Répartition de ${total} tickets"><circle class="sprint-donut-track" cx="21" cy="21" r="15.9155"></circle>${segments}</svg><div><strong>${total}</strong><span>tickets</span></div></div><div class="sprint-status-legend">${legend}</div></div></article><article class="sprint-chart-card sprint-burndown-card"><div class="sprint-chart-heading"><div><span>${activePlatform === 'All' ? 'Trajectoire globale' : `Projection ${activePlatform}`}</span><h4>Burndown du ${sprint.id}</h4></div><strong>${sprint.burndown?.length || 0} jours suivis</strong></div>${createDashboardBurndown(sprint, kpis, activePlatform)}</article></div></section>`;
   }
 
   function createAlerts(data, kpis, sprint, isCurrentSprint, activePlatform) {
@@ -277,6 +384,12 @@
       });
     });
 
+    document.querySelectorAll('[data-scroll-target]').forEach((button) => {
+      button.addEventListener('click', () => {
+        document.getElementById(button.dataset.scrollTarget)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
     document.getElementById('reset-dashboard-filters')?.addEventListener('click', () => {
       dashboardFilters.sprintId = 'SPR-24';
       dashboardFilters.team = 'all';
@@ -287,22 +400,24 @@
 
   function renderHome() {
     const data = window.FakeDataService.getDashboardData();
-    const { sprint, kpis, platformKpis, activePlatform, isCurrentSprint } = getDashboardContext(data);
+    const { sprint, selectedSprints, selectedEpic, kpis, platformKpis, previousPlatformKpis, activePlatform, isCurrentSprint, isMultiSprint } = getDashboardContext(data);
     const velocityHistory = getVelocityHistory(data, sprint);
     const velocityDelta = kpis.velocity - sprint.previousVelocity;
-    const sprintState = isCurrentSprint ? `<strong>${sprint.daysRemaining}</strong><span>jours restants</span>` : `<strong>${icon('done')}</strong><span>Sprint terminé</span>`;
+    const sprintState = isMultiSprint
+      ? `<strong>${selectedSprints.length}</strong><span>sprints retenus</span>`
+      : isCurrentSprint ? `<strong>${sprint.daysRemaining}</strong><span>jours restants</span>` : `<strong>${icon('done')}</strong><span>Sprint terminé</span>`;
 
     document.getElementById('page-content').innerHTML = `
       <section class="dashboard page-enter">
         <div class="dashboard-intro">
-          <div><span class="dashboard-kicker">Vue d’ensemble</span><h2>Bonjour Alex, gardons le sprint <span>sur la bonne trajectoire.</span></h2><p>Une lecture claire des indicateurs essentiels pour prioriser les prochaines décisions.</p></div>
+          <div><span class="dashboard-kicker">${selectedEpic.key} · ${selectedSprints.length} sprint${selectedSprints.length > 1 ? 's' : ''}</span><h2>Bonjour Alex, gardons le sprint <span>sur la bonne trajectoire.</span></h2><p>Une lecture claire des indicateurs essentiels pour prioriser les prochaines décisions.</p></div>
           <div class="sync-status"><span class="live-dot"></span><span id="sync-label">Actualisé aujourd’hui à ${formatTime(synchronizedAt)}</span></div>
         </div>
         <article class="sprint-overview-card">
           <div class="sprint-overview-copy">
-            <div class="sprint-id"><span>${isCurrentSprint ? 'Sprint actif' : 'Sprint historique'}</span>${sprint.id}</div>
+            <div class="sprint-id"><span>${isMultiSprint ? 'Epic consolidé' : isCurrentSprint ? 'Sprint actif' : 'Sprint historique'}</span>${sprint.id}</div>
             <h3>${sprint.name}</h3><p>${sprint.goal}</p>
-            <button class="sprint-link" type="button" data-go="sprints">Voir le détail du sprint <span>${icon('arrowRight')}</span></button>
+            <button class="sprint-link" type="button" data-scroll-target="sprint-charts">Voir les graphiques du sprint <span>${icon('arrowRight')}</span></button>
           </div>
           <div class="sprint-overview-progress">
             <div class="sprint-progress-head"><span>Progression · ${activePlatform === 'All' ? 'Global' : activePlatform}</span><strong>${kpis.completionRate} %</strong></div>
@@ -312,8 +427,8 @@
           <div class="sprint-overview-stat">${sprintState}<small>${kpis.remainingStoryPoints} points restants</small></div>
         </article>
         <div class="dashboard-section-heading"><div><span>Indicateurs clés</span><h3>Performance du sprint</h3></div><p>Les métriques indispensables, sans surcharge visuelle.</p></div>
-        <div class="kpi-grid">${createKpiCards(kpis, sprint, isCurrentSprint)}</div>
-        ${createPlatformComparison(platformKpis, activePlatform)}
+        <div class="kpi-grid">${createKpiCards(kpis, sprint, isCurrentSprint, selectedSprints.length)}</div>
+        ${createDashboardSprintCharts(sprint, kpis, platformKpis, previousPlatformKpis, activePlatform)}
         <div class="dashboard-bento dashboard-bento-simple">
           <article class="panel bento-alerts"><div class="panel-heading"><div><span class="panel-eyebrow">Alertes & insights</span><h3>Décisions prioritaires</h3><p>Les signaux qui nécessitent votre attention aujourd’hui</p></div><span class="alert-count">${kpis.ticketsBlocked + kpis.openBugs}</span></div><div class="alerts-list">${createAlerts(data, kpis, sprint, isCurrentSprint, activePlatform)}</div></article>
         </div>
@@ -371,8 +486,31 @@
 
   function updateGlobalContextControls() {
     const context = window.AppStateService.getContext();
-    const sprintSelect = document.getElementById('global-sprint-select');
-    if (sprintSelect) sprintSelect.value = context.sprintId;
+    const epics = window.FakeDataService.getEpics();
+    const sprints = window.FakeDataService.getSprints();
+    const activeEpic = epics.find((epic) => epic.id === context.epicId) || epics[0];
+    const epicSelect = document.getElementById('global-epic-select');
+    if (epicSelect) epicSelect.value = activeEpic.id;
+    const selectedCount = context.sprintIds.length;
+    const allSelected = selectedCount === activeEpic.sprintIds.length;
+    const sprintLabel = document.getElementById('global-sprints-label');
+    if (sprintLabel) sprintLabel.textContent = selectedCount === 1 ? context.sprintIds[0] : allSelected ? `Tous · ${selectedCount} sprints` : `${selectedCount} sprints sélectionnés`;
+    const currentSprintId = window.FakeDataService.getCurrentSprint().id;
+    document.getElementById('global-sprints-options').innerHTML = activeEpic.sprintIds.map((sprintId) => {
+      const sprint = sprints.find((item) => item.id === sprintId);
+      const checked = context.sprintIds.includes(sprintId);
+      return `<label class="global-sprint-option ${sprintId === currentSprintId ? 'current' : ''}"><input type="checkbox" value="${sprintId}" ${checked ? 'checked' : ''} ${checked && selectedCount === 1 ? 'disabled' : ''}><span><strong>${sprintId}</strong><small>${sprint?.name.replace(/^Sprint \d+ — /, '') || 'Sprint'}</small></span><em>${sprintId === currentSprintId ? 'Actif' : sprint?.status || ''}</em></label>`;
+    }).join('');
+    document.querySelectorAll('#global-sprints-options input').forEach((checkbox) => {
+      checkbox.addEventListener('change', () => {
+        const selectedSprintIds = [...document.querySelectorAll('#global-sprints-options input:checked')].map((input) => input.value);
+        if (!selectedSprintIds.length) {
+          checkbox.checked = true;
+          return;
+        }
+        window.AppStateService.setContext({ sprintIds: selectedSprintIds, sprintId: selectedSprintIds[0] });
+      });
+    });
     document.querySelectorAll('[data-global-platform]').forEach((button) => {
       const active = button.dataset.globalPlatform === context.platform;
       button.classList.toggle('active', active);
@@ -381,16 +519,34 @@
   }
 
   function initializeGlobalContext() {
-    const sprints = window.FakeDataService.getSprints();
-    const currentSprint = window.FakeDataService.getCurrentSprint();
-    const sprintSelect = document.getElementById('global-sprint-select');
-    sprintSelect.innerHTML = sprints.map((sprint) => `<option value="${sprint.id}">${sprint.id} · ${sprint.status}</option>`).join('');
-    const storedContext = window.AppStateService.getContext();
-    if (!sprints.some((sprint) => sprint.id === storedContext.sprintId)) {
-      window.AppStateService.setContext({ sprintId: currentSprint.id });
-    }
+    const epics = window.FakeDataService.getEpics();
+    const epicSelect = document.getElementById('global-epic-select');
+    epicSelect.innerHTML = epics.map((epic) => `<option value="${epic.id}">${epic.key} · ${epic.name}</option>`).join('');
     updateGlobalContextControls();
-    sprintSelect.addEventListener('change', () => window.AppStateService.setContext({ sprintId: sprintSelect.value }));
+    epicSelect.addEventListener('change', () => {
+      const epic = epics.find((item) => item.id === epicSelect.value);
+      window.AppStateService.setContext({ epicId: epic.id, sprintIds: epic.sprintIds, sprintId: epic.sprintIds[0] });
+    });
+    const sprintToggle = document.getElementById('global-sprints-toggle');
+    const sprintPopover = document.getElementById('global-sprints-popover');
+    const closeSprintPopover = () => {
+      sprintPopover.hidden = true;
+      sprintToggle.setAttribute('aria-expanded', 'false');
+    };
+    sprintToggle.addEventListener('click', () => {
+      const willOpen = sprintPopover.hidden;
+      sprintPopover.hidden = !willOpen;
+      sprintToggle.setAttribute('aria-expanded', String(willOpen));
+    });
+    document.addEventListener('click', (event) => {
+      if (!event.target.closest('.global-sprints-filter')) closeSprintPopover();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !sprintPopover.hidden) {
+        closeSprintPopover();
+        sprintToggle.focus();
+      }
+    });
     document.querySelectorAll('[data-global-platform]').forEach((button) => {
       button.addEventListener('click', () => window.AppStateService.setContext({ platform: button.dataset.globalPlatform }));
     });

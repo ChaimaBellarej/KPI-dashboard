@@ -805,8 +805,9 @@
   function navigate(page, title) {
     const routeAliases = {
       project: 'dashboard',
-      jiraTickets: 'sprints',
-      blockers: 'sprints',
+      sprints: 'dashboard',
+      jiraTickets: 'dashboard',
+      blockers: 'dashboard',
       teamCapacity: 'team',
       developers: 'team',
       testers: 'team',
@@ -825,15 +826,10 @@
     document.getElementById('page-title').textContent = title || pageTitles[page] || 'Com&Dev KPI';
     document.getElementById('page-subtitle').textContent = pageDescriptions[page] || 'Espace de pilotage Com&Dev';
     document.getElementById('dashboard-search').value = '';
-    document.querySelector('.search-box').hidden = page !== 'sprints';
+    document.querySelector('.search-box').hidden = true;
 
     if (page === 'dashboard') {
       window.DashboardRenderer.renderHome();
-      return;
-    }
-
-    if (page === 'sprints') {
-      renderSprintsPage();
       return;
     }
 
