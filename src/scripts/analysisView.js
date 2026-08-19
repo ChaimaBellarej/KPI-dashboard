@@ -46,18 +46,16 @@
     const capacityRate = developerCapacity ? Math.round((developerAssigned / developerCapacity) * 100) : 0;
     const criticalBugs = data.bugs.filter((bug) => bug.severity === 'Critical' && bug.status !== 'Closed');
     const blockedTickets = data.tickets.filter((ticket) => ticket.status === 'Blocked');
-    const overloadedMembers = data.developers.filter((member) => member.assignedPoints > member.capacityPoints);
+    const overloadedMembers = data.developers.filter((member) => window.PerformanceKpiService.classifyLoad(
+      window.PerformanceKpiService.calculateUtilization(member.assignedPoints, member.capacityPoints),
+    ).key === 'overloaded');
     const failedChecks = data.pullRequests.filter((pullRequest) => pullRequest.checks === 'Failed');
     const reviewerlessPullRequests = data.pullRequests.filter((pullRequest) => pullRequest.status !== 'Merged' && !pullRequest.reviewers.length);
     const platformKpis = window.SprintKpiService.calculateByPlatform(data.currentSprint, data.tickets, data.bugs);
-    const healthScore = Math.max(0, Math.min(100,
-      100
-      - (criticalBugs.length * 8)
-      - (blockedTickets.length * 7)
-      - (overloadedMembers.length * 4)
-      - (failedChecks.length * 4)
-      - Math.max(0, 85 - averageCompletion),
-    ));
+    const health = window.PerformanceKpiService.calculateHealth(platformKpis.All, {
+      overloadedMembers: overloadedMembers.length,
+      failedChecks: failedChecks.length,
+    });
 
     return {
       sprints,
@@ -74,7 +72,8 @@
       failedChecks,
       reviewerlessPullRequests,
       platformKpis,
-      healthScore,
+      health,
+      healthScore: health.score,
     };
   }
 
@@ -152,7 +151,7 @@
     const circumference = 302;
     const filled = Math.round((metrics.healthScore / 100) * circumference);
     const riskCount = metrics.criticalBugs.length + metrics.blockedTickets.length + metrics.failedChecks.length;
-    return `<div class="analysis-health"><div class="analysis-score-ring"><svg viewBox="0 0 120 120" aria-label="Score de santé ${metrics.healthScore} sur 100"><circle class="analysis-score-track" cx="60" cy="60" r="48"></circle><circle class="analysis-score-value" cx="60" cy="60" r="48" stroke-dasharray="${filled} ${circumference - filled}"></circle></svg><div><strong>${metrics.healthScore}</strong><span>/ 100</span></div></div><h4>${metrics.healthScore >= 85 ? 'Santé maîtrisée' : metrics.healthScore >= 70 ? 'Vigilance requise' : 'Situation à risque'}</h4><p>Score calculé à partir de la livraison, de la qualité et de la charge.</p><div class="analysis-health-facts"><span><i class="danger"></i>${riskCount} signaux prioritaires</span><span><i class="success"></i>${metrics.averageCompletion}% de complétion moyenne</span></div></div>`;
+    return `<div class="analysis-health"><div class="analysis-score-ring"><svg viewBox="0 0 120 120" aria-label="Score de santé ${metrics.healthScore} sur 100"><circle class="analysis-score-track" cx="60" cy="60" r="48"></circle><circle class="analysis-score-value" cx="60" cy="60" r="48" stroke-dasharray="${filled} ${circumference - filled}"></circle></svg><div><strong>${metrics.healthScore}</strong><span>/ 100</span></div></div><h4>${metrics.health.status.healthLabel}</h4><p>Score calculé à partir de la livraison, de la qualité et de la charge.</p><div class="analysis-health-facts"><span><i class="danger"></i>${riskCount} signaux prioritaires</span><span><i class="success"></i>${metrics.averageCompletion}% de complétion moyenne</span></div></div>`;
   }
 
   function getTeamMembers(data) {
@@ -161,7 +160,7 @@
       initials: member.initials,
       role: member.role,
       team: 'development',
-      utilization: Math.round((member.assignedPoints / Math.max(member.capacityPoints, 1)) * 100),
+      utilization: window.PerformanceKpiService.calculateUtilization(member.assignedPoints, member.capacityPoints),
       detail: `${member.assignedPoints} / ${member.capacityPoints} points`,
     }));
     const testers = data.testers.map((member) => ({
@@ -169,7 +168,7 @@
       initials: member.initials,
       role: member.role,
       team: 'qa',
-      utilization: Math.round((member.plannedTests / Math.max(member.capacityTests, 1)) * 100),
+      utilization: window.PerformanceKpiService.calculateUtilization(member.plannedTests, member.capacityTests),
       detail: `${member.plannedTests} / ${member.capacityTests} tests`,
     }));
     return [...developers, ...testers]
@@ -179,8 +178,9 @@
 
   function createCapacityList(data) {
     return getTeamMembers(data).map((member) => {
-      const tone = member.utilization > 100 ? 'overloaded' : member.utilization >= 90 ? 'high' : member.utilization >= 65 ? 'balanced' : 'available';
-      const label = member.utilization > 100 ? 'Surcharge' : member.utilization >= 90 ? 'Élevée' : member.utilization >= 65 ? 'Équilibrée' : 'Disponible';
+      const loadStatus = window.PerformanceKpiService.classifyLoad(member.utilization);
+      const tone = loadStatus.key;
+      const label = loadStatus.label;
       return `<div class="analysis-capacity-row"><span class="analysis-person-avatar ${member.team === 'qa' ? 'qa' : ''}">${member.initials}</span><div class="analysis-person-copy"><strong>${member.name}</strong><span>${member.role}</span></div><div class="analysis-capacity-bar"><div><span>${member.detail}</span><strong>${member.utilization}%</strong></div><progress class="${tone}" max="120" value="${Math.min(member.utilization, 120)}">${member.utilization}%</progress></div><span class="analysis-load-status ${tone}">${label}</span></div>`;
     }).join('');
   }
@@ -202,47 +202,13 @@
   }
 
   function createHistoricalPlatformMetric(summary = {}, platform = 'All') {
-    const tickets = summary.tickets || { toDo: 0, inProgress: 0, testing: 0, done: 0, blocked: 0 };
-    const plannedStoryPoints = Number(summary.plannedPoints || 0);
-    const deliveredStoryPoints = Number(summary.deliveredPoints || 0);
-    return {
-      platform,
-      plannedStoryPoints,
-      deliveredStoryPoints,
-      remainingStoryPoints: Math.max(plannedStoryPoints - deliveredStoryPoints, 0),
-      completionRate: plannedStoryPoints ? Math.round((deliveredStoryPoints / plannedStoryPoints) * 100) : 0,
-      ticketsBlocked: tickets.blocked || 0,
-      openBugs: summary.openBugs || 0,
-      criticalBugs: summary.criticalBugs || 0,
-    };
+    return window.PerformanceKpiService.createHistoricalMetric(summary, platform);
   }
 
   function aggregateSelectedSprintMetric(sprints, platform = 'All') {
-    const summaries = sprints.map((sprint) => platform === 'All' ? sprint : sprint.platforms?.[platform] || {});
-    const sumValue = (getter) => summaries.reduce((total, summary, index) => total + Number(getter(summary, sprints[index]) || 0), 0);
-    const plannedStoryPoints = sumValue((summary) => summary.plannedPoints);
-    const deliveredStoryPoints = sumValue((summary) => summary.deliveredPoints);
-    const tickets = {
-      toDo: sumValue((summary) => summary.tickets?.toDo),
-      inProgress: sumValue((summary) => summary.tickets?.inProgress),
-      testing: sumValue((summary) => summary.tickets?.testing),
-      done: sumValue((summary) => summary.tickets?.done),
-      blocked: sumValue((summary) => summary.tickets?.blocked),
-    };
-    const criticalBugs = platform === 'All'
-      ? sprints.reduce((total, sprint) => total + Number(sprint.platforms?.Web?.criticalBugs || 0) + Number(sprint.platforms?.Mobile?.criticalBugs || 0), 0)
-      : sumValue((summary) => summary.criticalBugs);
-    return {
-      platform,
-      plannedStoryPoints,
-      deliveredStoryPoints,
-      remainingStoryPoints: Math.max(plannedStoryPoints - deliveredStoryPoints, 0),
-      completionRate: plannedStoryPoints ? Math.round((deliveredStoryPoints / plannedStoryPoints) * 100) : 0,
-      ticketsBlocked: tickets.blocked,
-      openBugs: sumValue((summary) => summary.openBugs),
-      criticalBugs,
-      tickets,
-    };
+    const data = window.FakeDataService.getDashboardData();
+    const metrics = sprints.map((sprint) => window.PerformanceKpiService.getSprintPlatformMetrics(data, sprint)[platform]);
+    return window.PerformanceKpiService.aggregateMetrics(metrics, platform);
   }
 
   function renderMultiSprintAnalysis(data, context) {
@@ -255,23 +221,17 @@
       Mobile: aggregateSelectedSprintMetric(selectedSprints, 'Mobile'),
     };
     const scopedMetric = platformKpis[context.platform] || platformKpis.All;
-    const healthScore = Math.max(0, Math.min(100, 100 - (scopedMetric.criticalBugs * 8) - (scopedMetric.ticketsBlocked * 7) - Math.max(0, 85 - scopedMetric.completionRate)));
-    const riskLabel = healthScore >= 85 ? 'Faible' : healthScore >= 70 ? 'Modéré' : 'Élevé';
-    const metrics = { platformKpis };
+    const health = window.PerformanceKpiService.calculateHealth(scopedMetric);
+    const healthScore = health.score;
+    const riskLabel = health.status.label;
+    const metrics = { platformKpis, health, healthScore };
 
     document.getElementById('page-content').innerHTML = `<section class="module-page analysis-page page-enter"><header class="analysis-page-header"><div><span class="module-kicker">${epic.key} · ${context.platform === 'All' ? 'Global' : context.platform}</span><h2>Analyse consolidée</h2><p>${selectedSprints.length} sprints sélectionnés pour l’Epic ${epic.name}.</p></div></header><div class="analysis-risk-summary"><article class="analysis-risk-lead"><span>Risque consolidé de l’Epic</span><strong class="${riskLabel === 'Faible' ? 'stable' : 'warning'}">${riskLabel}</strong><p>Score de santé : ${healthScore}/100, calculé sur la complétion, les blocages et les bugs critiques.</p></article><div class="analysis-risk-facts aggregate"><button type="button" disabled><span>${icon('storyPoints')}</span><small>Points livrés</small><strong>${scopedMetric.deliveredStoryPoints}</strong><em>sur ${scopedMetric.plannedStoryPoints}</em></button><button type="button" disabled><span>${icon('percentage')}</span><small>Complétion</small><strong>${scopedMetric.completionRate}%</strong><em>périmètre consolidé</em></button><button type="button" disabled><span>${icon('blocked')}</span><small>Tickets bloqués</small><strong>${scopedMetric.ticketsBlocked}</strong><em>total agrégé</em></button><button type="button" disabled><span>${icon('bug')}</span><small>Bugs ouverts</small><strong>${scopedMetric.openBugs}</strong><em>total agrégé</em></button></div></div>${createPlatformInsights(metrics, context.platform)}${createImpactUrgencyMatrix(data, context, true)}<div class="analysis-action-grid analysis-action-grid-simple"><article class="analysis-panel analysis-recommendations-panel"><div class="analysis-panel-heading"><div><span>Lecture consolidée</span><h3>Interprétation</h3><p>Les données individuelles restent disponibles pour un sprint unique.</p></div></div><div class="analysis-recommendations"><article class="analysis-recommendation info"><span>${icon('info')}</span><div><strong>${selectedSprints.length} sprints inclus dans le calcul</strong><p>Décochez des sprints dans les filtres de pilotage pour mesurer immédiatement leur influence sur les résultats.</p></div></article></div></article></div></section>`;
   }
 
   function getSprintMetric(sprint, platform, data) {
-    if (sprint.id === data.currentSprint.id) {
-      const currentMetrics = window.SprintKpiService.calculateByPlatform(data.currentSprint, data.tickets, data.bugs);
-      return currentMetrics[platform] || currentMetrics.All;
-    }
-    if (platform === 'All') {
-      const criticalBugs = (sprint.platforms?.Web?.criticalBugs || 0) + (sprint.platforms?.Mobile?.criticalBugs || 0);
-      return createHistoricalPlatformMetric({ ...sprint, criticalBugs }, 'All');
-    }
-    return createHistoricalPlatformMetric(sprint.platforms?.[platform], platform);
+    const metrics = window.PerformanceKpiService.getSprintPlatformMetrics(data, sprint);
+    return metrics[platform] || metrics.All;
   }
 
   function createVariationValue(currentValue, previousValue, suffix = '', inverse = false) {
@@ -299,16 +259,12 @@
 
   function createRiskExplanation(metrics, scopedMetric) {
     if (!state.riskExplanationOpen) return '';
-    const completionPenalty = Math.max(0, 85 - scopedMetric.completionRate);
-    const penalties = [
-      ['Bugs critiques', metrics.criticalBugs.length, 8],
-      ['Tickets bloqués', metrics.blockedTickets.length, 7],
-      ['Surcharges', metrics.overloadedMembers.length, 4],
-      ['Contrôles en échec', metrics.failedChecks.length, 4],
-    ];
-    const totalPenalty = penalties.reduce((total, [, count, weight]) => total + (count * weight), completionPenalty);
-
-    return `<div class="analysis-risk-explanation" id="analysis-risk-explanation"><div class="analysis-risk-formula"><span>Score initial</span><strong>100</strong><i>−</i><span>Pénalités</span><strong>${totalPenalty}</strong><i>=</i><span>Score de santé</span><strong>${metrics.healthScore}</strong></div><div class="analysis-risk-breakdown">${penalties.map(([label, count, weight]) => `<span><small>${label}</small><strong>${count} × ${weight}</strong><em>−${count * weight}</em></span>`).join('')}<span><small>Complétion sous 85%</small><strong>85 − ${Math.min(scopedMetric.completionRate, 85)}</strong><em>−${completionPenalty}</em></span></div><p>Le risque est <b>faible</b> à partir de 85, <b>modéré</b> entre 70 et 84, et <b>élevé</b> sous 70. Le score est borné entre 0 et 100.</p></div>`;
+    const thresholds = window.PerformanceKpiService.getThresholds();
+    const health = metrics.health || window.PerformanceKpiService.calculateHealth(scopedMetric, {
+      overloadedMembers: metrics.overloadedMembers.length,
+      failedChecks: metrics.failedChecks.length,
+    });
+    return `<div class="analysis-risk-explanation" id="analysis-risk-explanation"><div class="analysis-risk-formula"><span>Score initial</span><strong>100</strong><i>−</i><span>Pénalités</span><strong>${health.totalPenalty}</strong><i>=</i><span>Score de santé</span><strong>${health.score}</strong></div><div class="analysis-risk-breakdown">${health.penalties.map((item) => `<span><small>${item.label}</small><strong>${item.count} × ${item.weight}</strong><em>−${item.value}</em></span>`).join('')}</div><p>Le risque est <b>faible</b> à partir de ${thresholds.health.stableAt}, <b>modéré</b> entre ${thresholds.health.moderateAt} et ${thresholds.health.stableAt - 1}, et <b>élevé</b> sous ${thresholds.health.moderateAt}. Le score est borné entre 0 et 100.</p></div>`;
   }
 
   function getAlertItems(alertType, data, metrics, isHistorical) {
@@ -410,7 +366,7 @@
       },
     ].filter((card) => activePlatform === 'All' || card.label === activePlatform);
 
-    return `<section class="analysis-platform-section"><div class="analysis-section-title"><div><span>${activePlatform === 'All' ? 'Comparaison' : 'Périmètre actif'}</span><h3>${activePlatform === 'All' ? 'Web vs Mobile' : activePlatform}</h3></div><p>Les écarts utiles pour décider où agir en priorité.</p></div><div class="analysis-platform-grid">${cards.map((card) => {
+    return `<section class="analysis-platform-section"><div class="analysis-section-title"><div><span>${activePlatform === 'All' ? 'Comparaison' : 'Périmètre actif'}</span><h3>${activePlatform === 'All' ? 'Web / Mobile' : activePlatform}</h3></div><p>Les écarts utiles pour décider où agir en priorité.</p></div><div class="analysis-platform-grid">${cards.map((card) => {
       const risk = card.metrics.criticalBugs || card.metrics.ticketsBlocked ? 'warning' : 'stable';
       return `<article class="analysis-platform-card ${card.key}"><div class="analysis-platform-head"><span>${icon(card.icon)}</span><div><small>Périmètre</small><h4>${card.label}</h4></div><strong class="${risk}">${risk === 'warning' ? 'À surveiller' : 'Stable'}</strong></div><div class="analysis-platform-score"><strong>${card.metrics.completionRate}%</strong><progress max="100" value="${card.metrics.completionRate}">${card.metrics.completionRate}%</progress><span>${card.metrics.deliveredStoryPoints}/${card.metrics.plannedStoryPoints} pts</span></div><ul>${card.alerts.map((alert) => `<li>${alert}</li>`).join('')}</ul></article>`;
     }).join('')}</div></section>`;
@@ -471,8 +427,25 @@
   }
 
   function render() {
+    const container = document.getElementById('page-content');
+    try {
     const data = window.FakeDataService.getDashboardData();
+    if (!data?.sprints?.length) {
+      window.ViewStateService.render(container, 'empty', {
+        title: 'Aucune analyse disponible',
+        message: 'Sélectionnez un sprint contenant des données pour calculer les risques et variations.',
+      });
+      return;
+    }
     const context = window.AppStateService.getContext();
+    const availableSprintIds = context.sprintIds.filter((sprintId) => data.sprints.some((sprint) => sprint.id === sprintId));
+    if (!availableSprintIds.length) {
+      window.ViewStateService.render(container, 'noResults', {
+        title: 'Aucun sprint ne correspond au filtre',
+        message: 'Réinitialisez les filtres de pilotage pour retrouver les analyses disponibles.',
+      });
+      return;
+    }
     if (context.sprintIds.length > 1) {
       renderMultiSprintAnalysis(data, context);
       return;
@@ -494,8 +467,6 @@
       metrics.overloadedMembers = [];
       metrics.failedChecks = [];
       metrics.reviewerlessPullRequests = [];
-      const selectedMetric = metrics.platformKpis[context.platform] || metrics.platformKpis.All;
-      metrics.healthScore = Math.max(0, 100 - (selectedMetric.ticketsBlocked * 9) - (selectedMetric.openBugs * 4) - Math.max(0, 85 - selectedMetric.completionRate));
     }
     const scopedMetric = metrics.platformKpis[context.platform] || metrics.platformKpis.All;
     if (context.platform !== 'All') {
@@ -510,17 +481,14 @@
         metrics.reviewerlessPullRequests = metrics.reviewerlessPullRequests.filter((pullRequest) => scopedNames.has(pullRequest.author));
       }
     }
-    metrics.healthScore = Math.max(0, Math.min(100,
-      100
-      - (metrics.criticalBugs.length * 8)
-      - (metrics.blockedTickets.length * 7)
-      - (metrics.overloadedMembers.length * 4)
-      - (metrics.failedChecks.length * 4)
-      - Math.max(0, 85 - scopedMetric.completionRate),
-    ));
+    metrics.health = window.PerformanceKpiService.calculateHealth(scopedMetric, {
+      overloadedMembers: metrics.overloadedMembers.length,
+      failedChecks: metrics.failedChecks.length,
+    });
+    metrics.healthScore = metrics.health.score;
     const previousMetric = previousSprint ? getSprintMetric(previousSprint, context.platform, data) : null;
     const riskCount = metrics.criticalBugs.length + metrics.blockedTickets.length + metrics.overloadedMembers.length + metrics.failedChecks.length;
-    const riskLabel = metrics.healthScore >= 85 ? 'Faible' : metrics.healthScore >= 70 ? 'Modéré' : 'Élevé';
+    const riskLabel = metrics.health.status.label;
 
     document.getElementById('page-content').innerHTML = `
       <section class="module-page analysis-page page-enter">
@@ -548,6 +516,13 @@
       </section>${createAlertDrawer(data, metrics, isHistorical)}`;
 
     bindEvents();
+    } catch (error) {
+      console.error('Impossible de calculer la vue Analyse.', error);
+      window.ViewStateService.render(container, 'error', {
+        title: 'Analyse indisponible',
+        message: 'Le score de risque et les variations n’ont pas pu être calculés.',
+      });
+    }
   }
 
   window.AnalysisView = Object.freeze({ render });

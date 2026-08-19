@@ -1,11 +1,9 @@
 (function createRenderer() {
   const icon = (name, className = '') => window.IconService.render(name, className);
   let synchronizedAt = new Date();
-  const dashboardFilters = {
-    sprintId: 'SPR-24',
-    team: 'all',
-    period: '5',
-  };
+  let activeDashboardKpiId = null;
+  let activeDashboardAlertId = null;
+  let activeDashboardChart = 'burndown';
 
   function formatTime(date) {
     return new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(date);
@@ -17,58 +15,6 @@
 
   function formatSigned(value, suffix = '') {
     return `${value > 0 ? '+' : ''}${value}${suffix}`;
-  }
-
-  function createHistoricalKpis(summary, platform, fallback = {}) {
-    const plannedStoryPoints = Number(summary?.plannedPoints ?? fallback.plannedPoints ?? 0);
-    const deliveredStoryPoints = Number(summary?.deliveredPoints ?? fallback.deliveredPoints ?? 0);
-    const tickets = summary?.tickets || fallback.tickets || {};
-    return Object.freeze({
-      platform,
-      velocity: deliveredStoryPoints,
-      completionRate: plannedStoryPoints ? Math.round((deliveredStoryPoints / plannedStoryPoints) * 100) : 0,
-      plannedStoryPoints,
-      deliveredStoryPoints,
-      remainingStoryPoints: Math.max(plannedStoryPoints - deliveredStoryPoints, 0),
-      ticketsToDo: tickets.toDo || 0,
-      ticketsInProgress: tickets.inProgress || 0,
-      ticketsTesting: tickets.testing || 0,
-      ticketsDone: tickets.done || 0,
-      ticketsBlocked: tickets.blocked || 0,
-      openBugs: summary?.openBugs ?? fallback.openBugs ?? 0,
-      fixedBugs: summary?.fixedBugs ?? 0,
-      criticalBugs: summary?.criticalBugs ?? 0,
-      totalTickets: Object.values(tickets).reduce((total, count) => total + count, 0),
-    });
-  }
-
-  function getSprintPlatformKpis(data, sprint) {
-    return sprint.id === data.currentSprint.id
-      ? window.SprintKpiService.calculateByPlatform(data.currentSprint, data.tickets, data.bugs)
-      : getHistoricalPlatformKpis(sprint);
-  }
-
-  function aggregateKpis(metrics, platform) {
-    const sumMetric = (key) => metrics.reduce((total, item) => total + Number(item[key] || 0), 0);
-    const plannedStoryPoints = sumMetric('plannedStoryPoints');
-    const deliveredStoryPoints = sumMetric('deliveredStoryPoints');
-    return Object.freeze({
-      platform,
-      velocity: metrics.length ? Math.round(deliveredStoryPoints / metrics.length) : 0,
-      completionRate: plannedStoryPoints ? Math.round((deliveredStoryPoints / plannedStoryPoints) * 100) : 0,
-      plannedStoryPoints,
-      deliveredStoryPoints,
-      remainingStoryPoints: Math.max(plannedStoryPoints - deliveredStoryPoints, 0),
-      ticketsToDo: sumMetric('ticketsToDo'),
-      ticketsInProgress: sumMetric('ticketsInProgress'),
-      ticketsTesting: sumMetric('ticketsTesting'),
-      ticketsDone: sumMetric('ticketsDone'),
-      ticketsBlocked: sumMetric('ticketsBlocked'),
-      openBugs: sumMetric('openBugs'),
-      fixedBugs: sumMetric('fixedBugs'),
-      criticalBugs: sumMetric('criticalBugs'),
-      totalTickets: sumMetric('totalTickets'),
-    });
   }
 
   function aggregateBurndown(sprints) {
@@ -84,22 +30,22 @@
     const epic = data.epics.find((item) => item.id === globalContext.epicId) || data.epics[0];
     const selectedSprints = data.sprints.filter((sprint) => globalContext.sprintIds.includes(sprint.id));
     const safeSprints = selectedSprints.length ? selectedSprints : [data.sprints[0]];
-    const metricSets = safeSprints.map((sprint) => getSprintPlatformKpis(data, sprint));
+    const metricSets = safeSprints.map((sprint) => window.PerformanceKpiService.getSprintPlatformMetrics(data, sprint));
     const platformKpis = Object.freeze({
-      All: aggregateKpis(metricSets.map((metrics) => metrics.All), 'All'),
-      Web: aggregateKpis(metricSets.map((metrics) => metrics.Web), 'Web'),
-      Mobile: aggregateKpis(metricSets.map((metrics) => metrics.Mobile), 'Mobile'),
+      All: window.PerformanceKpiService.aggregateMetrics(metricSets.map((metrics) => metrics.All), 'All'),
+      Web: window.PerformanceKpiService.aggregateMetrics(metricSets.map((metrics) => metrics.Web), 'Web'),
+      Mobile: window.PerformanceKpiService.aggregateMetrics(metricSets.map((metrics) => metrics.Mobile), 'Mobile'),
     });
     const kpis = platformKpis[globalContext.platform] || platformKpis.All;
     const newestSprint = safeSprints[0];
     const oldestSprint = safeSprints.at(-1);
     const oldestIndex = data.sprints.findIndex((sprint) => sprint.id === oldestSprint.id);
     const previousSprints = data.sprints.slice(oldestIndex + 1, oldestIndex + 1 + safeSprints.length);
-    const previousMetricSets = previousSprints.map((item) => getSprintPlatformKpis(data, item));
+    const previousMetricSets = previousSprints.map((item) => window.PerformanceKpiService.getSprintPlatformMetrics(data, item));
     const previousPlatformKpis = previousMetricSets.length ? Object.freeze({
-      All: aggregateKpis(previousMetricSets.map((metrics) => metrics.All), 'All'),
-      Web: aggregateKpis(previousMetricSets.map((metrics) => metrics.Web), 'Web'),
-      Mobile: aggregateKpis(previousMetricSets.map((metrics) => metrics.Mobile), 'Mobile'),
+      All: window.PerformanceKpiService.aggregateMetrics(previousMetricSets.map((metrics) => metrics.All), 'All'),
+      Web: window.PerformanceKpiService.aggregateMetrics(previousMetricSets.map((metrics) => metrics.Web), 'Web'),
+      Mobile: window.PerformanceKpiService.aggregateMetrics(previousMetricSets.map((metrics) => metrics.Mobile), 'Mobile'),
     }) : platformKpis;
     const previousVelocity = (previousPlatformKpis[globalContext.platform] || previousPlatformKpis.All).velocity;
     const includesCurrentSprint = safeSprints.some((sprint) => sprint.id === data.currentSprint.id);
@@ -125,114 +71,95 @@
     return {
       sprint,
       selectedSprints: safeSprints,
+      previousSprints,
       selectedEpic: epic,
       kpis,
       platformKpis,
       previousPlatformKpis,
+      previousKpis: previousPlatformKpis[globalContext.platform] || previousPlatformKpis.All,
       activePlatform: globalContext.platform,
       isCurrentSprint: includesCurrentSprint,
       isMultiSprint,
     };
   }
 
-  function getVelocityHistory(data, sprint) {
-    const sprintNumber = Number(sprint.id.replace('SPR-', ''));
-    const period = Number(dashboardFilters.period);
-    return data.velocityHistory
-      .filter((item) => Number(item.sprint.replace('S', '')) <= sprintNumber)
-      .slice(-period);
-  }
-
-  function createFilterBar(data) {
-    const sprintOptions = data.sprints.map((sprint) => `
-      <option value="${sprint.id}" ${sprint.id === dashboardFilters.sprintId ? 'selected' : ''}>${sprint.id} · ${sprint.status}</option>`).join('');
-
-    return `
-      <form class="dashboard-filters" id="dashboard-filters">
-        <div class="filter-intro"><span aria-hidden="true">${icon('sprint')}</span><div><strong>Sprint affiché</strong><small>Choisissez le cycle à consulter</small></div></div>
-        <label class="filter-field"><span>Sprint</span><select data-dashboard-filter="sprintId">${sprintOptions}</select></label>
-      </form>`;
-  }
-
-  function createKpiCards(kpis, sprint, isCurrentSprint, sprintCount = 1) {
-    const velocityDelta = kpis.velocity - sprint.previousVelocity;
-    const velocityTone = velocityDelta < 0 ? 'bad' : '';
-    const cards = [
-      ['velocity', 'green', sprintCount > 1 ? 'Vélocité moyenne' : 'Vélocité', kpis.velocity, 'pts', formatSigned(velocityDelta, ' pts'), velocityTone, sprintCount > 1 ? 'par rapport aux sprints antérieurs' : 'par rapport au sprint précédent', 'featured'],
-      ['percentage', 'blue', 'Taux de complétion', kpis.completionRate, '%', `${kpis.deliveredStoryPoints}/${kpis.plannedStoryPoints}`, '', 'points livrés sur le périmètre', ''],
-      ['storyPoints', 'green', 'Story points livrés', kpis.deliveredStoryPoints, 'pts', sprintCount > 1 ? `${sprintCount} sprints` : formatSigned(velocityDelta), sprintCount > 1 ? '' : velocityTone, sprintCount > 1 ? 'total sur les sprints sélectionnés' : 'points terminés sur ce sprint', ''],
-      ['blocked', 'orange', 'Tickets bloqués', kpis.ticketsBlocked, '', kpis.ticketsBlocked ? 'Action requise' : 'Stable', kpis.ticketsBlocked ? 'bad' : '', 'éléments nécessitant une décision', kpis.ticketsBlocked ? 'warning-card' : ''],
-      ['bug', 'red', 'Bugs ouverts', kpis.openBugs, '', kpis.openBugs ? 'À surveiller' : 'Stable', kpis.openBugs ? 'bad' : '', 'anomalies encore non clôturées', kpis.openBugs ? 'danger-card' : ''],
-    ];
-
-    return cards.map(([iconName, tone, label, value, unit, delta, deltaTone, caption, cardTone]) => `
-      <article class="kpi-card ${cardTone}">
-        <div class="kpi-head"><span class="kpi-icon ${tone}">${icon(iconName)}</span><span class="kpi-delta ${deltaTone}">${delta}</span></div>
-        <p>${label}</p><strong>${value}<small>${unit}</small></strong><span>${caption}</span>
-      </article>`).join('');
-  }
-
-  function createVelocityChart(history) {
-    const max = Math.max(...history.map((item) => item.points)) + 4;
-    const min = Math.min(...history.map((item) => item.points)) - 4;
-    const spacing = history.length > 1 ? 408 / (history.length - 1) : 0;
-    const coordinates = history.map((item, index) => {
-      const x = 42 + (index * spacing);
-      const y = 122 - (((item.points - min) / Math.max(max - min, 1)) * 88);
-      return { ...item, x, y };
+  function createDecisionKpis(data, dashboardContext) {
+    const { sprint, selectedSprints, previousSprints, kpis, previousKpis, activePlatform, isCurrentSprint } = dashboardContext;
+    const snapshot = window.PerformanceKpiService.createDecisionSnapshot(data, kpis, previousKpis, {
+      sprintIds: selectedSprints.map((item) => item.id),
+      previousSprintIds: previousSprints.map((item) => item.id),
+      platform: activePlatform,
+      isActive: isCurrentSprint,
+      daysRemaining: sprint.daysRemaining,
     });
-    const points = coordinates.map((point) => `${point.x},${point.y}`).join(' ');
-    const area = `42,130 ${points} ${coordinates.at(-1).x},130`;
-    const lines = [35, 65, 95, 125].map((y) => `<line x1="42" y1="${y}" x2="450" y2="${y}"></line>`).join('');
-    const dots = coordinates.map((point) => `<circle class="chart-dot" cx="${point.x}" cy="${point.y}" r="4"><title>${point.points} points</title></circle>`).join('');
-    const labels = coordinates.map((point) => `<text class="chart-label" x="${point.x}" y="146">${point.sprint}</text>`).join('');
-    return `<svg class="velocity-chart" viewBox="0 0 500 150" role="img" aria-label="Évolution de la vélocité"><g class="chart-grid">${lines}</g><polygon class="chart-area" points="${area}"></polygon><polyline class="chart-line" points="${points}"></polyline>${dots}${labels}</svg>`;
-  }
+    const { completionDelta, velocityDelta, blockageRate, previousBlockageRate, blockageDelta, bugDelta, teamLoad, teamLoadDelta, completionStatus, blockageStatus, teamLoadStatus, forecast } = snapshot;
+    const riskScore = forecast.riskScore;
+    const deltaLabel = (value, suffix = ' pts') => value === 0 ? 'Stable' : formatSigned(value, suffix);
 
-  function createBurndownChart(sprint) {
-    const values = sprint.burndown;
-    const max = sprint.plannedPoints;
-    const lastIndex = values.length - 1;
-    const toY = (value) => 132 - ((value / Math.max(max, 1)) * 98);
-    const actualCoordinates = values.map((value, index) => ({ x: 42 + (index * (420 / lastIndex)), y: toY(value), value }));
-    const idealCoordinates = values.map((value, index) => ({ x: 42 + (index * (420 / lastIndex)), y: toY(max * (1 - (index / lastIndex))) }));
-    const actualPoints = actualCoordinates.map((point) => `${point.x},${point.y}`).join(' ');
-    const idealPoints = idealCoordinates.map((point) => `${point.x},${point.y}`).join(' ');
-    const horizontalLines = [34, 66, 98, 132].map((y) => `<line x1="42" y1="${y}" x2="462" y2="${y}"></line>`).join('');
-    const labels = values.map((value, index) => index % 2 === 0 || index === lastIndex ? `<text class="chart-label" x="${42 + (index * (420 / lastIndex))}" y="151">J${index + 1}</text>` : '').join('');
-    const dots = actualCoordinates.map((point) => `<circle class="burndown-dot" cx="${point.x}" cy="${point.y}" r="3.5"><title>Jour : ${point.value} points restants</title></circle>`).join('');
-
-    return `
-      <div class="burndown-chart-wrap">
-        <svg class="burndown-chart" viewBox="0 0 505 158" role="img" aria-label="Burndown du ${sprint.id}">
-          <g class="chart-grid">${horizontalLines}</g>
-          <polyline class="burndown-ideal" points="${idealPoints}"></polyline>
-          <polyline class="burndown-actual" points="${actualPoints}"></polyline>
-          ${dots}${labels}
-        </svg>
-        <div class="chart-legend"><span><i class="actual"></i>Reste réel</span><span><i class="ideal"></i>Trajectoire idéale</span></div>
-      </div>`;
-  }
-
-  function createStatusRows(kpis) {
-    const rows = [
-      ['To Do', 'todo', kpis.ticketsToDo, 'gray'],
-      ['In Progress', 'progress', kpis.ticketsInProgress, 'blue'],
-      ['Testing', 'testing', kpis.ticketsTesting, 'purple'],
-      ['Done', 'done', kpis.ticketsDone, ''],
-      ['Bloqués', 'blocked', kpis.ticketsBlocked, 'red'],
+    return [
+      {
+        id: 'completion', iconName: 'percentage', tone: 'blue', label: 'Taux de complétion', value: kpis.completionRate, unit: '%',
+        delta: deltaLabel(completionDelta), deltaTone: completionDelta < 0 ? 'bad' : '', caption: `${kpis.deliveredStoryPoints} / ${kpis.plannedStoryPoints} points livrés`, cardTone: completionStatus.key === 'healthy' ? 'featured' : '',
+        status: completionStatus.label, statusTone: completionStatus.tone,
+        explanation: 'Mesure la part du périmètre planifié réellement livrée sur les sprints et la plateforme sélectionnés.', formula: 'Story points livrés ÷ story points planifiés × 100',
+        facts: [['Planifiés', `${kpis.plannedStoryPoints} pts`], ['Livrés', `${kpis.deliveredStoryPoints} pts`], ['Restants', `${kpis.remainingStoryPoints} pts`]],
+        action: completionStatus.key !== 'healthy' ? 'Prioriser les éléments les plus proches de Done et limiter l’ajout de nouveau périmètre.' : 'Maintenir le périmètre actuel et préparer la clôture.',
+      },
+      {
+        id: 'forecast', iconName: 'clock', tone: forecast.tone === 'danger' ? 'red' : 'orange', label: 'Prévision de livraison', value: forecast.value, unit: '',
+        delta: forecast.caption, deltaTone: forecast.tone === 'danger' ? 'bad' : forecast.tone === 'warning' ? 'warning' : '', caption: isCurrentSprint ? `${sprint.daysRemaining} jours restants` : 'Lecture à la clôture', cardTone: `${forecast.cardTone} textual`,
+        status: forecast.caption, statusTone: forecast.tone, explanation: 'Combine l’avancement, le temps restant, le taux de blocage et les anomalies critiques pour qualifier la trajectoire.',
+        formula: 'Score de risque : complétion + délai restant + blocages + bugs critiques',
+        facts: [['Score de risque', `${riskScore} / 8`], ['Jours restants', isCurrentSprint ? sprint.daysRemaining : 'Clôturé'], ['Points restants', `${kpis.remainingStoryPoints} pts`]],
+        action: riskScore >= 4 ? 'Arbitrer immédiatement les blocages et réduire le périmètre non essentiel.' : riskScore >= 2 ? 'Contrôler quotidiennement la trajectoire et sécuriser les validations.' : 'Conserver le rythme actuel et surveiller les nouveaux risques.',
+      },
+      {
+        id: 'velocity', iconName: 'velocity', tone: 'green', label: selectedSprints.length > 1 ? 'Vélocité moyenne' : 'Vélocité', value: kpis.velocity, unit: 'pts',
+        delta: deltaLabel(velocityDelta), deltaTone: velocityDelta < 0 ? 'bad' : '', caption: 'capacité de livraison par sprint', cardTone: velocityDelta >= 0 ? 'featured' : '',
+        status: velocityDelta >= 0 ? 'Rythme stable ou en hausse' : 'Rythme en baisse', statusTone: velocityDelta >= 0 ? 'positive' : 'warning', explanation: 'Indique le volume moyen de story points livré par sprint sur le périmètre actif.',
+        formula: 'Total des points livrés ÷ nombre de sprints sélectionnés',
+        facts: [['Sprints analysés', selectedSprints.length], ['Points livrés', `${kpis.deliveredStoryPoints} pts`], ['Période précédente', `${previousKpis.velocity} pts`]],
+        action: velocityDelta < 0 ? 'Identifier si la baisse vient d’un blocage, d’une surcharge ou d’un périmètre plus complexe.' : 'Utiliser cette tendance pour fiabiliser la prochaine planification.',
+      },
+      {
+        id: 'blockage', iconName: 'blocked', tone: 'orange', label: 'Taux de blocage', value: blockageRate, unit: '%',
+        delta: deltaLabel(blockageDelta), deltaTone: blockageDelta > 0 ? 'bad' : '', caption: `${kpis.ticketsBlocked} sur ${kpis.totalTickets} tickets`, cardTone: blockageStatus.key === 'critical' ? 'danger-card' : blockageRate ? 'warning-card' : '',
+        status: blockageStatus.label, statusTone: blockageStatus.tone,
+        explanation: 'Représente la proportion du flux actuellement immobilisée par une dépendance ou une décision non résolue.', formula: 'Tickets bloqués ÷ tickets totaux × 100',
+        facts: [['Tickets bloqués', kpis.ticketsBlocked], ['Tickets totaux', kpis.totalTickets], ['Période précédente', `${previousBlockageRate} %`]],
+        action: kpis.ticketsBlocked ? 'Attribuer un responsable et une date de résolution à chaque blocage.' : 'Aucune action immédiate ; continuer à surveiller les dépendances.',
+      },
+      {
+        id: 'quality', iconName: 'bug', tone: 'red', label: 'Qualité', value: kpis.openBugs, unit: kpis.openBugs > 1 ? 'bugs' : 'bug',
+        delta: bugDelta === 0 ? 'Stable' : `${bugDelta > 0 ? '+' : ''}${bugDelta} bug${Math.abs(bugDelta) > 1 ? 's' : ''}`, deltaTone: bugDelta > 0 ? 'bad' : '', caption: `${kpis.criticalBugs} critique${kpis.criticalBugs > 1 ? 's' : ''}`, cardTone: kpis.criticalBugs ? 'danger-card' : kpis.openBugs ? 'warning-card' : '',
+        status: kpis.criticalBugs ? 'Qualité à sécuriser' : kpis.openBugs ? 'Anomalies sous contrôle' : 'Aucune anomalie ouverte', statusTone: kpis.criticalBugs ? 'danger' : kpis.openBugs ? 'warning' : 'positive',
+        explanation: 'Met en avant les anomalies encore ouvertes et donne la priorité aux défauts critiques.', formula: 'Bugs non clôturés, avec distinction des sévérités critiques',
+        facts: [['Bugs ouverts', kpis.openBugs], ['Bugs critiques', kpis.criticalBugs], ['Bugs corrigés', kpis.fixedBugs]],
+        action: kpis.criticalBugs ? 'Traiter les anomalies critiques avant toute nouvelle livraison.' : kpis.openBugs ? 'Planifier les corrections selon leur impact métier.' : 'Maintenir les contrôles de non-régression.',
+      },
+      {
+        id: 'team-load', iconName: 'users', tone: 'purple', label: 'Charge de l’équipe', value: teamLoad.average, unit: '%',
+        delta: deltaLabel(teamLoadDelta), deltaTone: teamLoadDelta > 5 ? 'bad' : '', caption: `${teamLoad.overloaded} personne${teamLoad.overloaded > 1 ? 's' : ''} en surcharge`, cardTone: teamLoad.overloaded ? 'warning-card' : '',
+        status: teamLoad.overloaded ? 'Rééquilibrage nécessaire' : teamLoadStatus.label, statusTone: teamLoad.overloaded ? 'danger' : teamLoadStatus.tone,
+        explanation: 'Synthétise le taux d’occupation moyen des développeurs et testeurs affectés au périmètre sélectionné.', formula: 'Moyenne des charges individuelles : charge planifiée ÷ capacité disponible',
+        facts: [['Membres suivis', teamLoad.memberCount], ['En surcharge', teamLoad.overloaded], ['Charge la plus forte', `${teamLoad.mostLoaded.name} · ${teamLoad.mostLoaded.utilization}%`]],
+        action: teamLoad.overloaded ? 'Réaffecter une partie du périmètre avant d’ajouter de nouvelles tâches.' : 'La capacité disponible reste compatible avec le périmètre actuel.',
+      },
     ];
-    const maximum = Math.max(...rows.map((row) => row[2]), 1);
-    return rows.map(([label, tone, count, progressTone]) => `
-      <div class="status-row"><span class="status-dot ${tone}"></span><span>${label}</span><progress class="mini-progress ${progressTone}" max="${maximum}" value="${count}">${count}</progress><strong>${count}</strong></div>`).join('');
   }
 
-  function getHistoricalPlatformKpis(sprint) {
-    return {
-      All: createHistoricalKpis(null, 'All', sprint),
-      Web: createHistoricalKpis(sprint.platforms?.Web, 'Web'),
-      Mobile: createHistoricalKpis(sprint.platforms?.Mobile, 'Mobile'),
-    };
+  function createKpiCards(cards) {
+    return cards.map((card) => `
+      <button class="kpi-card ${card.cardTone}" type="button" data-dashboard-kpi="${card.id}" aria-label="Consulter le détail : ${card.label}" title="Cliquer pour comprendre cet indicateur">
+        <div class="kpi-head"><span class="kpi-icon ${card.tone}">${icon(card.iconName)}</span><span class="kpi-delta ${card.deltaTone}">${card.delta}</span></div>
+        <p>${card.label}</p><strong>${card.value}${card.unit ? `<small> ${card.unit}</small>` : ''}</strong><span>${card.caption}</span>
+      </button>`).join('');
+  }
+
+  function createKpiDetailDrawer(card) {
+    if (!card) return '';
+    const facts = card.facts.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join('');
+    return `<div class="ticket-drawer-backdrop dashboard-kpi-backdrop" id="dashboard-kpi-backdrop"><aside class="ticket-drawer dashboard-kpi-drawer" role="dialog" aria-modal="true" aria-labelledby="dashboard-kpi-title"><div class="ticket-drawer-header"><div><span class="kpi-icon ${card.tone}">${icon(card.iconName)}</span><strong>Lecture de l’indicateur</strong></div><button type="button" id="close-dashboard-kpi" aria-label="Fermer le détail">${icon('close')}</button></div><div class="ticket-drawer-content"><div class="dashboard-kpi-drawer-value"><span id="dashboard-kpi-title">${card.label}</span><strong>${card.value}${card.unit ? `<small> ${card.unit}</small>` : ''}</strong><i class="${card.statusTone}">${card.status}</i></div><p class="dashboard-kpi-explanation">${card.explanation}</p><div class="ticket-detail-grid dashboard-kpi-facts">${facts}</div><section class="dashboard-kpi-method"><span>${icon('info')}</span><div><strong>Méthode de calcul</strong><p>${card.formula}</p></div></section><section class="dashboard-kpi-action"><span>${icon('target')}</span><div><strong>Décision recommandée</strong><p>${card.action}</p></div></section></div></aside></div>`;
   }
 
   function createDashboardBurndown(sprint, kpis, activePlatform) {
@@ -296,91 +223,150 @@
       return `<span class="has-chart-tooltip" tabindex="0" data-chart-tooltip="${label} : ${count} ticket${count > 1 ? 's' : ''}, soit ${share}% du périmètre"><i class="${tone}"></i><small>${label}</small><strong>${count}</strong></span>`;
     }).join('');
     const scopeLabel = activePlatform === 'All' ? 'Global' : activePlatform;
+    const views = {
+      burndown: {
+        label: 'Burndown', eyebrow: activePlatform === 'All' ? 'Trajectoire globale' : `Projection ${activePlatform}`,
+        title: sprint.id.includes('sprints') ? `Burndown consolidé · ${sprint.id}` : `Burndown du ${sprint.id}`, meta: `${sprint.burndown?.length || 0} jours suivis`,
+        content: createDashboardBurndown(sprint, kpis, activePlatform),
+      },
+      platforms: {
+        label: 'Web / Mobile', eyebrow: 'Story points',
+        title: activePlatform === 'All' ? 'Avancement Web / Mobile' : `Avancement ${activePlatform}`,
+        meta: `<div class="platform-chart-legend">${platforms.map((platformName) => `<span class="${platformName.toLowerCase()}"><i></i>${platformName}</span>`).join('')}</div>`,
+        content: `<div class="sprint-progress-chart">${platformRows}</div>`,
+      },
+      statuses: {
+        label: 'Statuts', eyebrow: 'Workflow', title: 'Répartition des tickets', meta: scopeLabel,
+        content: `<div class="sprint-status-chart"><div class="sprint-donut"><svg viewBox="0 0 42 42" role="img" aria-label="Répartition de ${total} tickets"><circle class="sprint-donut-track" cx="21" cy="21" r="15.9155"></circle>${segments}</svg><div><strong>${total}</strong><span>tickets</span></div></div><div class="sprint-status-legend">${legend}</div></div>`,
+      },
+    };
+    const activeView = views[activeDashboardChart] || views.burndown;
+    const tabs = Object.entries(views).map(([key, view]) => `<button type="button" role="tab" data-dashboard-chart="${key}" aria-selected="${key === activeDashboardChart}" aria-controls="dashboard-chart-panel" class="${key === activeDashboardChart ? 'active' : ''}">${view.label}</button>`).join('');
 
-    return `<section class="dashboard-sprint-analytics" id="sprint-charts"><div class="dashboard-section-heading"><div><span>Pilotage du sprint</span><h3>Avancement et trajectoire</h3></div><p>${sprint.id} · Périmètre ${scopeLabel}</p></div><div class="sprint-charts-section"><article class="sprint-chart-card"><div class="sprint-chart-heading"><div><span>Story points</span><h4>${activePlatform === 'All' ? 'Avancement Web / Mobile' : `Avancement ${activePlatform}`}</h4></div><div class="platform-chart-legend">${platforms.map((platformName) => `<span class="${platformName.toLowerCase()}"><i></i>${platformName}</span>`).join('')}</div></div><div class="sprint-progress-chart">${platformRows}</div></article><article class="sprint-chart-card"><div class="sprint-chart-heading"><div><span>Workflow</span><h4>Répartition des statuts</h4></div><strong>${scopeLabel}</strong></div><div class="sprint-status-chart"><div class="sprint-donut"><svg viewBox="0 0 42 42" role="img" aria-label="Répartition de ${total} tickets"><circle class="sprint-donut-track" cx="21" cy="21" r="15.9155"></circle>${segments}</svg><div><strong>${total}</strong><span>tickets</span></div></div><div class="sprint-status-legend">${legend}</div></div></article><article class="sprint-chart-card sprint-burndown-card"><div class="sprint-chart-heading"><div><span>${activePlatform === 'All' ? 'Trajectoire globale' : `Projection ${activePlatform}`}</span><h4>Burndown du ${sprint.id}</h4></div><strong>${sprint.burndown?.length || 0} jours suivis</strong></div>${createDashboardBurndown(sprint, kpis, activePlatform)}</article></div></section>`;
+    return `<section class="dashboard-sprint-analytics" id="sprint-charts"><div class="dashboard-section-heading"><div><span>Suivi</span><h3>Avancement du sprint</h3></div><p>${sprint.id} · ${scopeLabel}</p></div><div class="dashboard-chart-shell"><div class="dashboard-chart-tabs" role="tablist" aria-label="Choisir le graphique du sprint">${tabs}</div><article class="sprint-chart-card dashboard-chart-focus dashboard-chart-${activeDashboardChart}" id="dashboard-chart-panel" role="tabpanel"><div class="sprint-chart-heading"><div><span>${activeView.eyebrow}</span><h4>${activeView.title}</h4></div>${typeof activeView.meta === 'string' && activeView.meta.startsWith('<') ? activeView.meta : `<strong>${activeView.meta}</strong>`}</div>${activeView.content}</article></div></section>`;
   }
 
-  function createAlerts(data, kpis, sprint, isCurrentSprint, activePlatform) {
+  function createDashboardAlerts(data, kpis, sprint, isCurrentSprint, activePlatform) {
     const matchesPlatform = (item) => activePlatform === 'All' || item.platform === activePlatform;
-    const criticalBug = data.bugs.find((bug) => matchesPlatform(bug) && bug.severity === 'Critical' && bug.status !== 'Closed');
+    const blockedTicket = isCurrentSprint ? data.tickets.find((ticket) => matchesPlatform(ticket) && ticket.status === 'Blocked') : null;
+    const openBugs = data.bugs.filter((bug) => matchesPlatform(bug) && bug.status !== 'Closed');
+    const criticalBug = isCurrentSprint ? openBugs.find((bug) => bug.severity === 'Critical') : null;
+    const priorityBug = criticalBug || (isCurrentSprint ? openBugs[0] : null);
     const team = [...data.developers, ...data.testers];
     const pendingReviews = data.pullRequests.filter((pullRequest) => {
       if (pullRequest.status === 'Merged') return false;
       if (activePlatform === 'All') return true;
       return team.find((member) => member.name === pullRequest.author)?.teamPlatforms.includes(activePlatform);
-    }).length;
+    });
     const alerts = [];
 
     if (kpis.ticketsBlocked > 0) {
-      alerts.push(['critical', 'blocked', `${kpis.ticketsBlocked} ticket bloqué`, 'Une dépendance externe compromet la progression du sprint.', null, null]);
+      alerts.push({
+        id: `blocked-${blockedTicket?.id || sprint.id}`, tone: 'critical', toneLabel: 'Critique', iconName: 'blocked',
+        reference: blockedTicket?.id || `${kpis.ticketsBlocked} blocage${kpis.ticketsBlocked > 1 ? 's' : ''}`,
+        title: blockedTicket?.title || `${kpis.ticketsBlocked} ticket${kpis.ticketsBlocked > 1 ? 's' : ''} à débloquer`,
+        owner: blockedTicket?.assignee || 'Équipe projet', deadline: 'Aujourd’hui', scope: activePlatform === 'All' ? 'Global' : activePlatform,
+        cause: blockedTicket?.description || 'Une dépendance ou une décision externe empêche la progression du périmètre.',
+        impact: `${kpis.ticketsBlocked} ticket${kpis.ticketsBlocked > 1 ? 's' : ''} immobilisé${kpis.ticketsBlocked > 1 ? 's' : ''} et ${kpis.remainingStoryPoints} points encore non livrés.`,
+        action: 'Nommer un décideur, confirmer la prochaine action et fixer une échéance de résolution aujourd’hui.',
+      });
     }
     if (kpis.openBugs > 0) {
-      alerts.push(['warning', 'bug', `${kpis.openBugs} bugs encore ouverts`, isCurrentSprint && criticalBug ? `${criticalBug.id} est classé critique.` : `À la clôture de ${sprint.id}.`, null, null]);
+      alerts.push({
+        id: `bug-${priorityBug?.id || sprint.id}`, tone: criticalBug ? 'critical' : 'warning', toneLabel: criticalBug ? 'Critique' : 'Attention', iconName: 'bug',
+        reference: priorityBug?.id || `${kpis.openBugs} bug${kpis.openBugs > 1 ? 's' : ''}`,
+        title: priorityBug?.title || `${kpis.openBugs} anomalie${kpis.openBugs > 1 ? 's' : ''} encore ouverte${kpis.openBugs > 1 ? 's' : ''}`,
+        owner: priorityBug?.assignee || 'Équipe QA', deadline: criticalBug ? 'Aujourd’hui' : 'Avant clôture', scope: activePlatform === 'All' ? 'Global' : activePlatform,
+        cause: priorityBug?.description || 'Des anomalies restent ouvertes sur le périmètre analysé.',
+        impact: criticalBug ? 'Une anomalie critique peut empêcher ou fragiliser la livraison.' : `${kpis.openBugs} anomalie${kpis.openBugs > 1 ? 's' : ''} à prioriser selon leur impact métier.`,
+        action: priorityBug?.recommendation || 'Trier les anomalies par sévérité et sécuriser les corrections avant la livraison.',
+      });
     }
-    if (isCurrentSprint && pendingReviews > 0) {
-      alerts.push(['info', 'pullRequest', `${pendingReviews} pull requests à revoir`, 'Des validations sont encore attendues.', 'team', 'Voir l’équipe']);
-    }
-    if (!alerts.length) {
-      alerts.push(['success', 'done', 'Aucun risque critique', 'Le sprint ne présente aucun blocage déclaré.', 'sprints', 'Voir le sprint']);
+    if (isCurrentSprint && pendingReviews.length > 0) {
+      const pullRequest = pendingReviews[0];
+      alerts.push({
+        id: `review-${pullRequest.id}`, tone: 'info', toneLabel: 'Revue', iconName: 'pullRequest', reference: `PR #${pullRequest.id}`,
+        title: pullRequest.title, owner: pullRequest.author, deadline: 'Sous 24 h', scope: activePlatform === 'All' ? 'Global' : activePlatform,
+        cause: `${pendingReviews.length} pull request${pendingReviews.length > 1 ? 's' : ''} attend${pendingReviews.length > 1 ? 'ent' : ''} encore une validation.`,
+        impact: 'Une revue tardive peut décaler la fusion, les tests et la mise à disposition du périmètre.',
+        action: `Prioriser la revue par ${pullRequest.reviewers?.[0] || 'un membre disponible'} et statuer sur les contrôles en attente.`,
+      });
     }
 
-    return alerts.slice(0, 3).map(([tone, iconName, title, detail, page, action]) => `
-      <div class="alert-item ${tone}">
-        <span class="alert-icon" aria-hidden="true">${icon(iconName)}</span><div><strong>${title}</strong><p>${detail}</p></div>${page ? `<button type="button" data-go="${page}">${action} ${icon('arrowRight')}</button>` : ''}
-      </div>`).join('');
+    return alerts.slice(0, 3);
   }
 
-  function createActivity(commits) {
-    return commits.map((commit) => `
-      <div class="activity-item searchable" data-search="${commit.author.toLowerCase()} ${commit.message.toLowerCase()} ${commit.repository.toLowerCase()}">
-        <span class="activity-avatar">${commit.initials}</span><div class="activity-copy"><p><strong>${commit.author}</strong> · ${commit.message}</p><span>${commit.repository} · il y a ${commit.minutesAgo} min</span></div><code class="commit-sha">${commit.sha}</code>
-      </div>`).join('');
+  function createDashboardAlertList(alerts) {
+    return alerts.map((alert) => `<button type="button" class="alert-item dashboard-priority-item ${alert.tone}" data-dashboard-alert="${alert.id}" aria-label="Consulter ${alert.reference} : ${alert.title}"><span class="alert-icon" aria-hidden="true">${icon(alert.iconName)}</span><div><small><i>${alert.toneLabel}</i>${alert.reference}</small><strong>${alert.title}</strong><p>${alert.owner} · ${alert.deadline}</p></div><em>Consulter ${icon('arrowRight')}</em></button>`).join('');
   }
 
-  function createPeople(data) {
-    const avatarTones = ['', 'alt', 'blue', 'purple'];
-    let people;
-
-    if (dashboardFilters.team === 'qa') {
-      people = data.testers.map((tester) => ({
-        ...tester,
-        primaryMetric: `${tester.testsExecuted} tests`,
-        secondaryMetric: `${tester.successRate}% de succès`,
-      }));
-    } else {
-      const developers = dashboardFilters.team === 'development' ? data.developers : data.developers.slice(0, 3);
-      people = developers.map((developer) => ({
-        ...developer,
-        primaryMetric: `${developer.deliveredPoints} pts`,
-        secondaryMetric: `${developer.commits} commits`,
-      }));
-      if (dashboardFilters.team === 'all') {
-        const qaLead = data.testers[0];
-        people.push({ ...qaLead, primaryMetric: `${qaLead.testsExecuted} tests`, secondaryMetric: `${qaLead.successRate}% de succès` });
-      }
-    }
-
-    return people.slice(0, 5).map((person, index) => `
-      <div class="person-row"><span class="person-avatar ${avatarTones[index % avatarTones.length]}">${person.initials}</span><div class="person-info"><strong>${person.name}</strong><span>${person.role}</span></div><div class="person-load"><strong>${person.primaryMetric}</strong><span>${person.secondaryMetric}</span></div></div>`).join('');
+  function createDashboardAlertDrawer(alert) {
+    if (!alert) return '';
+    return `<div class="ticket-drawer-backdrop dashboard-alert-backdrop" id="dashboard-alert-backdrop"><aside class="ticket-drawer dashboard-alert-drawer" role="dialog" aria-modal="true" aria-labelledby="dashboard-alert-title"><div class="ticket-drawer-header"><div><span class="alert-icon ${alert.tone}">${icon(alert.iconName)}</span><strong>Action prioritaire</strong></div><button type="button" id="close-dashboard-alert" aria-label="Fermer le détail de l’alerte">${icon('close')}</button></div><div class="ticket-drawer-content"><div class="dashboard-alert-heading"><span class="dashboard-alert-severity ${alert.tone}">${alert.toneLabel}</span><small>${alert.reference}</small><h2 id="dashboard-alert-title">${alert.title}</h2></div><div class="ticket-detail-grid dashboard-alert-facts"><div><span>Responsable</span><strong>${alert.owner}</strong></div><div><span>Échéance</span><strong>${alert.deadline}</strong></div><div><span>Périmètre</span><strong>${alert.scope}</strong></div></div><section class="dashboard-alert-section"><span>${icon('info')}</span><div><strong>Cause identifiée</strong><p>${alert.cause}</p></div></section><section class="dashboard-alert-section impact"><span>${icon('alert')}</span><div><strong>Impact sur le sprint</strong><p>${alert.impact}</p></div></section><section class="dashboard-alert-section action"><span>${icon('target')}</span><div><strong>Action recommandée</strong><p>${alert.action}</p></div></section></div></aside></div>`;
   }
 
-  function getTeamLabel() {
-    if (dashboardFilters.team === 'development') return 'Développement';
-    if (dashboardFilters.team === 'qa') return 'Testeurs / QA';
-    return 'Toute l’équipe';
+  function closeDashboardKpiDetail() {
+    const previousKpiId = activeDashboardKpiId;
+    activeDashboardKpiId = null;
+    renderHome();
+    document.querySelector(`[data-dashboard-kpi="${previousKpiId}"]`)?.focus();
+  }
+
+  function closeDashboardAlertDetail() {
+    const previousAlertId = activeDashboardAlertId;
+    activeDashboardAlertId = null;
+    renderHome();
+    document.querySelector(`[data-dashboard-alert="${previousAlertId}"]`)?.focus();
   }
 
   function bindDashboardActions() {
+    document.querySelectorAll('[data-dashboard-chart]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        activeDashboardChart = tab.dataset.dashboardChart;
+        renderHome();
+        document.querySelector(`[data-dashboard-chart="${activeDashboardChart}"]`)?.focus();
+      });
+      tab.addEventListener('keydown', (event) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const tabs = [...document.querySelectorAll('[data-dashboard-chart]')];
+        const currentIndex = tabs.indexOf(tab);
+        const nextIndex = event.key === 'Home' ? 0
+          : event.key === 'End' ? tabs.length - 1
+            : event.key === 'ArrowRight' ? (currentIndex + 1) % tabs.length
+              : (currentIndex - 1 + tabs.length) % tabs.length;
+        tabs[nextIndex].click();
+      });
+    });
+    document.querySelectorAll('[data-dashboard-kpi]').forEach((card) => {
+      card.addEventListener('click', () => {
+        activeDashboardAlertId = null;
+        activeDashboardKpiId = card.dataset.dashboardKpi;
+        renderHome();
+      });
+    });
+    document.querySelectorAll('[data-dashboard-alert]').forEach((alert) => {
+      alert.addEventListener('click', () => {
+        activeDashboardKpiId = null;
+        activeDashboardAlertId = alert.dataset.dashboardAlert;
+        renderHome();
+      });
+    });
+    document.getElementById('close-dashboard-kpi')?.addEventListener('click', () => {
+      closeDashboardKpiDetail();
+    });
+    document.getElementById('dashboard-kpi-backdrop')?.addEventListener('click', (event) => {
+      if (event.target === event.currentTarget) {
+        closeDashboardKpiDetail();
+      }
+    });
+    document.getElementById('close-dashboard-alert')?.addEventListener('click', closeDashboardAlertDetail);
+    document.getElementById('dashboard-alert-backdrop')?.addEventListener('click', (event) => {
+      if (event.target === event.currentTarget) closeDashboardAlertDetail();
+    });
     document.querySelectorAll('[data-go]').forEach((button) => {
       button.addEventListener('click', () => {
         window.AppNavigation.navigate(button.dataset.go);
-      });
-    });
-
-    document.querySelectorAll('[data-dashboard-filter]').forEach((field) => {
-      field.addEventListener('change', () => {
-        dashboardFilters[field.dataset.dashboardFilter] = field.value;
-        renderHome();
       });
     });
 
@@ -390,52 +376,56 @@
       });
     });
 
-    document.getElementById('reset-dashboard-filters')?.addEventListener('click', () => {
-      dashboardFilters.sprintId = 'SPR-24';
-      dashboardFilters.team = 'all';
-      dashboardFilters.period = '5';
-      renderHome();
-    });
   }
 
   function renderHome() {
+    const container = document.getElementById('page-content');
+    try {
     const data = window.FakeDataService.getDashboardData();
-    const { sprint, selectedSprints, selectedEpic, kpis, platformKpis, previousPlatformKpis, activePlatform, isCurrentSprint, isMultiSprint } = getDashboardContext(data);
-    const velocityHistory = getVelocityHistory(data, sprint);
-    const velocityDelta = kpis.velocity - sprint.previousVelocity;
+    if (!data?.sprints?.length || !data?.epics?.length) {
+      window.ViewStateService.render(container, 'empty', {
+        title: 'Aucun sprint à afficher',
+        message: 'Ajoutez un sprint et ses données pour activer les indicateurs du tableau de bord.',
+      });
+      return;
+    }
+    const dashboardContext = getDashboardContext(data);
+    const { sprint, selectedSprints, selectedEpic, kpis, platformKpis, previousPlatformKpis, activePlatform, isCurrentSprint, isMultiSprint } = dashboardContext;
+    const decisionKpis = createDecisionKpis(data, dashboardContext);
+    const activeKpi = decisionKpis.find((card) => card.id === activeDashboardKpiId);
+    const dashboardAlerts = createDashboardAlerts(data, kpis, sprint, isCurrentSprint, activePlatform);
+    const activeAlert = dashboardAlerts.find((alert) => alert.id === activeDashboardAlertId);
+    const forecastKpi = decisionKpis.find((card) => card.id === 'forecast');
     const sprintState = isMultiSprint
       ? `<strong>${selectedSprints.length}</strong><span>sprints retenus</span>`
       : isCurrentSprint ? `<strong>${sprint.daysRemaining}</strong><span>jours restants</span>` : `<strong>${icon('done')}</strong><span>Sprint terminé</span>`;
 
-    document.getElementById('page-content').innerHTML = `
+    container.innerHTML = `
       <section class="dashboard page-enter">
-        <div class="dashboard-intro">
-          <div><span class="dashboard-kicker">${selectedEpic.key} · ${selectedSprints.length} sprint${selectedSprints.length > 1 ? 's' : ''}</span><h2>Bonjour Alex, gardons le sprint <span>sur la bonne trajectoire.</span></h2><p>Une lecture claire des indicateurs essentiels pour prioriser les prochaines décisions.</p></div>
-          <div class="sync-status"><span class="live-dot"></span><span id="sync-label">Actualisé aujourd’hui à ${formatTime(synchronizedAt)}</span></div>
-        </div>
-        <article class="sprint-overview-card">
-          <div class="sprint-overview-copy">
-            <div class="sprint-id"><span>${isMultiSprint ? 'Epic consolidé' : isCurrentSprint ? 'Sprint actif' : 'Sprint historique'}</span>${sprint.id}</div>
-            <h3>${sprint.name}</h3><p>${sprint.goal}</p>
-            <button class="sprint-link" type="button" data-scroll-target="sprint-charts">Voir les graphiques du sprint <span>${icon('arrowRight')}</span></button>
-          </div>
-          <div class="sprint-overview-progress">
-            <div class="sprint-progress-head"><span>Progression · ${activePlatform === 'All' ? 'Global' : activePlatform}</span><strong>${kpis.completionRate} %</strong></div>
-            <progress max="100" value="${kpis.completionRate}">${kpis.completionRate}%</progress>
-            <div class="sprint-progress-meta"><span>${formatShortDate(sprint.startDate)}</span><span>${kpis.deliveredStoryPoints} / ${kpis.plannedStoryPoints} points livrés</span><span>${formatShortDate(sprint.endDate)}</span></div>
-          </div>
-          <div class="sprint-overview-stat">${sprintState}<small>${kpis.remainingStoryPoints} points restants</small></div>
+        <article class="sprint-summary-bar">
+          <div class="sprint-summary-main"><div class="sprint-id"><span>${isMultiSprint ? 'Epic' : isCurrentSprint ? 'Sprint actif' : 'Historique'}</span>${selectedEpic.key}<i class="sprint-health-status ${forecastKpi.statusTone}">${forecastKpi.value}</i></div><h2>${selectedEpic.name}</h2><p>${sprint.goal}</p></div>
+          <div class="sprint-summary-meta"><div><span>Période</span><strong>${formatShortDate(sprint.startDate)} → ${formatShortDate(sprint.endDate)}</strong></div><div><span>Périmètre</span><strong>${activePlatform === 'All' ? 'Global · Web + Mobile' : activePlatform}</strong></div></div>
+          <div class="sprint-summary-state"><div>${sprintState}<small>${kpis.remainingStoryPoints} points restants</small></div><span class="sprint-summary-sync"><i class="live-dot"></i><span id="sync-label">Actualisé à ${formatTime(synchronizedAt)}</span></span><button type="button" data-scroll-target="sprint-charts">Voir le suivi ${icon('arrowRight')}</button></div>
         </article>
         <div class="dashboard-section-heading"><div><span>Indicateurs clés</span><h3>Performance du sprint</h3></div><p>Les métriques indispensables, sans surcharge visuelle.</p></div>
-        <div class="kpi-grid">${createKpiCards(kpis, sprint, isCurrentSprint, selectedSprints.length)}</div>
+        <div class="kpi-grid dashboard-decision-kpis">${createKpiCards(decisionKpis)}</div>
         ${createDashboardSprintCharts(sprint, kpis, platformKpis, previousPlatformKpis, activePlatform)}
-        <div class="dashboard-bento dashboard-bento-simple">
-          <article class="panel bento-alerts"><div class="panel-heading"><div><span class="panel-eyebrow">Alertes & insights</span><h3>Décisions prioritaires</h3><p>Les signaux qui nécessitent votre attention aujourd’hui</p></div><span class="alert-count">${kpis.ticketsBlocked + kpis.openBugs}</span></div><div class="alerts-list">${createAlerts(data, kpis, sprint, isCurrentSprint, activePlatform)}</div></article>
-        </div>
-      </section>`;
+        ${dashboardAlerts.length ? `<div class="dashboard-bento dashboard-bento-simple">
+          <article class="panel bento-alerts"><div class="panel-heading"><div><span class="panel-eyebrow">À traiter</span><h3>Priorités du sprint</h3><p>Trois actions maximum, classées par urgence.</p></div><span class="alert-count">${dashboardAlerts.length}</span></div><div class="alerts-list">${createDashboardAlertList(dashboardAlerts)}</div></article>
+        </div>` : ''}
+      </section>${createKpiDetailDrawer(activeKpi)}${createDashboardAlertDrawer(activeAlert)}`;
 
     bindDashboardActions();
+    if (activeKpi) document.getElementById('close-dashboard-kpi')?.focus();
+    if (activeAlert) document.getElementById('close-dashboard-alert')?.focus();
     applySearch();
+    } catch (error) {
+      console.error('Impossible de calculer le tableau de bord.', error);
+      window.ViewStateService.render(container, 'error', {
+        title: 'Tableau de bord indisponible',
+        message: 'Les indicateurs n’ont pas pu être calculés. Réessayez avec un autre périmètre.',
+      });
+    }
   }
 
   function applySearch() {
@@ -456,9 +446,11 @@
   async function refresh() {
     const button = document.getElementById('refresh-button');
     const label = button.querySelector('.refresh-label');
+    const container = document.getElementById('page-content');
     button.disabled = true;
     button.classList.add('is-loading');
     label.textContent = 'Actualisation…';
+    window.ViewStateService.setLoading(container, true, { message: 'Recalcul des KPI avec les filtres actifs.' });
     try {
       const delay = new Promise((resolve) => setTimeout(resolve, 900));
       const request = window.electronAPI?.refreshDashboard?.() || Promise.resolve({ synchronizedAt: new Date().toISOString() });
@@ -469,6 +461,7 @@
     } catch (error) {
       console.error('Échec de l’actualisation locale.', error);
     } finally {
+      window.ViewStateService.setLoading(container, false);
       button.disabled = false;
       button.classList.remove('is-loading');
       label.textContent = 'Actualiser';
@@ -558,6 +551,14 @@
     document.getElementById('refresh-button').addEventListener('click', refresh);
     document.getElementById('dashboard-search').addEventListener('input', applySearch);
     document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && activeDashboardAlertId) {
+        closeDashboardAlertDetail();
+        return;
+      }
+      if (event.key === 'Escape' && activeDashboardKpiId) {
+        closeDashboardKpiDetail();
+        return;
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         const search = document.getElementById('dashboard-search');

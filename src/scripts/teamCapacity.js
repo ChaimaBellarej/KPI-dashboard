@@ -15,10 +15,7 @@
   }
 
   function getLoadStatus(utilization) {
-    if (utilization >= 100) return { key: 'overloaded', label: 'Surcharge' };
-    if (utilization >= 90) return { key: 'high', label: 'Charge élevée' };
-    if (utilization >= 60) return { key: 'balanced', label: 'Équilibrée' };
-    return { key: 'available', label: 'Disponible' };
+    return window.PerformanceKpiService.classifyLoad(utilization);
   }
 
   function buildMembers(data, sprintIds) {
@@ -46,7 +43,7 @@
       const capacity = sum(sprintBreakdown, 'capacity');
       const assigned = sum(sprintBreakdown, 'assigned');
       const delivered = sum(sprintBreakdown, 'delivered');
-      const utilization = Math.round((assigned / Math.max(capacity, 1)) * 100);
+      const utilization = window.PerformanceKpiService.calculateUtilization(assigned, capacity);
       const blockedTickets = sum(sprintBreakdown, 'blockedTickets');
       const deliveryRate = assigned ? Math.round((delivered / assigned) * 100) : 0;
       const quality = sprintBreakdown.length ? Math.round(sum(sprintBreakdown, 'quality') / sprintBreakdown.length) : developer.codeQuality;
@@ -65,7 +62,7 @@
         assigned,
         delivered,
         deliveryRate,
-        performanceScore: Math.round((deliveryRate * .7) + (quality * .3)),
+        performanceScore: window.PerformanceKpiService.calculatePerformanceScore('development', deliveryRate, quality),
         unit: 'pts',
         utilization,
         loadStatus: getLoadStatus(utilization),
@@ -82,11 +79,11 @@
         linkedBugs,
         sprintBreakdown,
         sprintCount: sprintBreakdown.length,
-        recommendation: utilization >= 100
+        recommendation: getLoadStatus(utilization).key === 'overloaded'
           ? 'Rééquilibrer une partie du périmètre vers un membre disponible.'
           : blockedTickets > 0
             ? 'Lever le blocage avant d’ajouter un nouveau ticket.'
-            : utilization < 60
+            : getLoadStatus(utilization).key === 'available'
               ? 'Capacité disponible pour absorber une tâche prioritaire.'
               : 'Charge compatible avec la capacité déclarée.',
       };
@@ -111,7 +108,7 @@
       const capacity = sum(sprintBreakdown, 'capacity');
       const assigned = sum(sprintBreakdown, 'assigned');
       const delivered = sum(sprintBreakdown, 'delivered');
-      const utilization = Math.round((assigned / Math.max(capacity, 1)) * 100);
+      const utilization = window.PerformanceKpiService.calculateUtilization(assigned, capacity);
       const deliveryRate = assigned ? Math.round((delivered / assigned) * 100) : 0;
       const successWeight = sprintBreakdown.reduce((total, sprint) => total + (sprint.successRate * Math.max(sprint.delivered, 1)), 0);
       const successRate = delivered ? Math.round(successWeight / delivered) : tester.successRate;
@@ -129,7 +126,7 @@
         assigned,
         delivered,
         deliveryRate,
-        performanceScore: Math.round((deliveryRate * .6) + (successRate * .4)),
+        performanceScore: window.PerformanceKpiService.calculatePerformanceScore('qa', deliveryRate, successRate),
         unit: 'tests',
         utilization,
         loadStatus: getLoadStatus(utilization),
@@ -147,9 +144,9 @@
         successRate,
         sprintBreakdown,
         sprintCount: sprintBreakdown.length,
-        recommendation: utilization >= 100
+        recommendation: getLoadStatus(utilization).key === 'overloaded'
           ? 'Décaler une campagne non critique ou répartir les validations.'
-          : utilization >= 90
+          : getLoadStatus(utilization).key === 'high'
             ? 'Préserver une marge pour les retours de recette de fin de sprint.'
             : 'Capacité QA adaptée au volume de tests planifié.',
       };
@@ -212,9 +209,9 @@
   }
 
   function createCapacityAlerts(members) {
-    const overloaded = members.filter((member) => member.utilization >= 100);
+    const overloaded = members.filter((member) => member.loadStatus.key === 'overloaded');
     const blocked = members.filter((member) => member.blockedTickets > 0);
-    const available = members.filter((member) => member.utilization < 60);
+    const available = members.filter((member) => member.loadStatus.key === 'available');
     const alerts = [
       ...overloaded.map((member) => ({ member, tone: 'critical', title: `${member.name} à ${member.utilization} %`, detail: 'Charge supérieure à la capacité.' })),
       ...blocked.map((member) => ({ member, tone: 'warning', title: `${member.name} possède un blocage`, detail: `${member.blockedTickets} ticket nécessite une escalade.` })),
@@ -225,7 +222,7 @@
   }
 
   function createOverloadBanner(members) {
-    const overloaded = members.filter((member) => member.utilization >= 100);
+    const overloaded = members.filter((member) => member.loadStatus.key === 'overloaded');
     if (!overloaded.length) return '<div class="team-overload-banner stable"><span>' + icon('done') + '</span><div><strong>Charge maîtrisée</strong><p>Aucune surcharge dans la sélection actuelle.</p></div></div>';
     const people = overloaded.map((member) => `<button type="button" data-member-id="${member.memberId}"><span>${member.initials}</span><strong>${member.name}</strong><i>${member.utilization}%</i></button>`).join('');
     return `<div class="team-overload-banner critical"><span>${icon('alert')}</span><div><strong>${overloaded.length} surcharge${overloaded.length > 1 ? 's' : ''} à arbitrer</strong><p>Rééquilibrez la charge avant d’ajouter de nouveaux tickets.</p></div><div class="team-overload-people">${people}</div></div>`;
@@ -263,7 +260,7 @@
       const metrics = isDevelopment
         ? `<td>${member.activeTickets}</td><td><strong>${member.delivered} pts</strong></td><td>${member.commits}</td><td>${member.pullRequests}</td><td><span class="blocked-count ${member.bugsLinked ? 'active' : ''}">${member.bugsLinked}</span></td>`
         : `<td>${member.activeTickets}</td><td><strong>${member.testsExecuted}</strong></td><td>${member.bugsFound}</td><td>${member.successRate} %</td>`;
-      return `<tr class="ticket-row team-member-row ${member.utilization >= 100 ? 'is-overloaded' : ''}" data-member-id="${member.memberId}" tabindex="0" aria-label="Ouvrir la fiche de ${member.name}"><td><div class="team-table-person"><span class="team-member-avatar ${member.category}">${member.initials}</span><div><strong>${member.name}</strong><small>${member.categoryLabel}</small>${member.utilization >= 100 ? '<i class="team-overload-badge">Surcharge</i>' : ''}</div></div></td><td>${member.role}</td>${metrics}</tr>`;
+      return `<tr class="ticket-row team-member-row ${member.loadStatus.key === 'overloaded' ? 'is-overloaded' : ''}" data-member-id="${member.memberId}" tabindex="0" aria-label="Ouvrir la fiche de ${member.name}"><td><div class="team-table-person"><span class="team-member-avatar ${member.category}">${member.initials}</span><div><strong>${member.name}</strong><small>${member.categoryLabel}</small>${member.loadStatus.key === 'overloaded' ? '<i class="team-overload-badge">Surcharge</i>' : ''}</div></div></td><td>${member.role}</td>${metrics}</tr>`;
     }).join('') || `<tr class="tickets-empty-row"><td colspan="${isDevelopment ? 7 : 6}"><strong>Aucun membre trouvé</strong><p>Modifiez ou réinitialisez les filtres.</p></td></tr>`;
 
     return `<article class="tickets-table-panel team-section-panel"><div class="tickets-table-meta"><p><strong>${heading}</strong></p><span>${caption}</span></div><div class="table-wrap"><table class="tickets-table team-section-table ${category}"><thead><tr>${columns}</tr></thead><tbody>${rows}</tbody></table></div></article>`;
@@ -334,7 +331,16 @@
   }
 
   function render(focusSearch = false) {
+    const container = document.getElementById('page-content');
+    try {
     const data = window.FakeDataService.getDashboardData();
+    if (!data?.developers?.length && !data?.testers?.length) {
+      window.ViewStateService.render(container, 'empty', {
+        title: 'Aucun membre dans l’équipe',
+        message: 'Les profils apparaîtront ici dès qu’une équipe sera associée au périmètre actif.',
+      });
+      return;
+    }
     const context = window.AppStateService.getContext();
     state.platform = context.platform;
     const selectedSprintIds = (context.sprintIds?.length ? context.sprintIds : [context.sprintId])
@@ -350,7 +356,7 @@
     const visibleMembers = getFilteredMembers(members);
     const developers = visibleMembers.filter((member) => member.category === 'development');
     const testers = visibleMembers.filter((member) => member.category === 'qa');
-    const overloadedCount = visibleMembers.filter((member) => member.utilization >= 100).length;
+    const overloadedCount = visibleMembers.filter((member) => member.loadStatus.key === 'overloaded').length;
     const blockedCount = visibleMembers.reduce((total, member) => total + member.blockedTickets, 0);
     const selectedMember = members.find((member) => member.memberId === state.selectedMemberId);
     const activeFilters = (state.query ? 1 : 0) + (state.role !== 'all' ? 1 : 0) + (state.load !== 'all' ? 1 : 0);
@@ -360,14 +366,16 @@
       state.role !== 'development' ? createTeamSection('qa', testers, sprintCount) : '',
     ].join('');
 
-    document.getElementById('page-content').innerHTML = `
+    container.innerHTML = `
       <section class="module-page team-capacity-page">
         <div class="team-page-header"><div><span class="module-kicker">${selectedEpic?.key || 'Epic'} · ${context.platform === 'All' ? 'Global' : context.platform}</span><h2>${scopeTitle}</h2><p>${scopeDescription}</p></div><span class="team-health ${overloadedCount ? 'warning' : ''}"><i></i>${overloadedCount ? `${overloadedCount} surcharge${overloadedCount > 1 ? 's' : ''}` : 'Charge équilibrée'}</span></div>
         <div class="team-filter-bar team-search-filters"><label class="ticket-search-field"><span aria-hidden="true">⌕</span><input id="team-search" type="search" placeholder="Rechercher un nom ou un rôle…" autocomplete="off"></label><select data-team-filter="role" aria-label="Filtrer par métier"><option value="all">Tous les métiers</option><option value="development" ${state.role === 'development' ? 'selected' : ''}>Développeurs</option><option value="qa" ${state.role === 'qa' ? 'selected' : ''}>Testeurs / QA</option></select><select data-team-filter="load" aria-label="Filtrer par charge"><option value="all">Toutes les charges</option><option value="overloaded" ${state.load === 'overloaded' ? 'selected' : ''}>Surcharge</option><option value="high" ${state.load === 'high' ? 'selected' : ''}>Charge élevée</option><option value="balanced" ${state.load === 'balanced' ? 'selected' : ''}>Équilibrée</option><option value="available" ${state.load === 'available' ? 'selected' : ''}>Disponible</option></select><select data-team-filter="sort" aria-label="Trier l’équipe"><option value="performance" ${state.sort === 'performance' ? 'selected' : ''}>Performance</option><option value="load" ${state.sort === 'load' ? 'selected' : ''}>Charge</option><option value="commits" ${state.sort === 'commits' ? 'selected' : ''}>Commits</option><option value="bugs" ${state.sort === 'bugs' ? 'selected' : ''}>Bugs</option></select><button type="button" id="reset-team-filters" class="ticket-filter-reset">↺<span>Réinitialiser</span>${activeFilters ? `<i>${activeFilters}</i>` : ''}</button></div>
-        ${createOverloadBanner(visibleMembers)}
+        ${visibleMembers.length ? createOverloadBanner(visibleMembers) : ''}
+        ${!visibleMembers.length ? window.ViewStateService.template('noResults', { compact: true, actionLabel: 'Réinitialiser les filtres', actionId: 'empty-reset-team-filters' }) : `
         <div class="team-kpi-grid"><article><span>Membres affichés</span><strong>${visibleMembers.length}</strong><small>${developers.length} Dev · ${testers.length} QA</small></article><article><span>Capacité Développement</span><strong>${sum(developers, 'assigned')} / ${sum(developers, 'capacity')}</strong><small>story points · ${sprintCount} sprint${sprintCount > 1 ? 's' : ''}</small></article><article><span>Capacité QA</span><strong>${sum(testers, 'assigned')} / ${sum(testers, 'capacity')}</strong><small>tests planifiés · ${sprintCount} sprint${sprintCount > 1 ? 's' : ''}</small></article><article class="${overloadedCount + blockedCount ? 'warning' : ''}"><span>Alertes de charge</span><strong>${overloadedCount + blockedCount}</strong><small>surcharges et blocages</small></article></div>
         ${createTeamComparison(comparisonMembers, sprintCount)}
         <div class="team-sections-grid">${teamSections}</div>
+        `}
       </section>${createMemberDrawer(selectedMember)}`;
     hydrateTeamIcons();
 
@@ -380,6 +388,20 @@
       }
     }
     bindEvents();
+    document.getElementById('empty-reset-team-filters')?.addEventListener('click', () => {
+      state.query = '';
+      state.role = 'all';
+      state.load = 'all';
+      state.sort = 'performance';
+      render();
+    });
+    } catch (error) {
+      console.error('Impossible de calculer la vue Équipe.', error);
+      window.ViewStateService.render(container, 'error', {
+        title: 'Vue Équipe indisponible',
+        message: 'Les capacités et performances n’ont pas pu être calculées.',
+      });
+    }
   }
 
   document.addEventListener('keydown', (event) => {
