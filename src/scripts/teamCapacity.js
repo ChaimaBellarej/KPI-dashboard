@@ -1,12 +1,13 @@
 (function createTeamCapacityView() {
   const icon = (name, className = '') => window.IconService.render(name, className);
+  const termHelp = (definition) => `<span class="term-help" tabindex="0" title="${definition}" aria-label="Définition : ${definition}" data-term-help="${definition}">${icon('info')}</span>`;
   let searchTimer = null;
   const state = {
     query: '',
     role: 'all',
     platform: 'All',
     load: 'all',
-    sort: 'performance',
+    sort: 'attention',
     selectedMemberId: null,
   };
 
@@ -62,8 +63,8 @@
         assigned,
         delivered,
         deliveryRate,
-        performanceScore: window.PerformanceKpiService.calculatePerformanceScore('development', deliveryRate, quality),
-        unit: 'pts',
+        qualityRate: quality,
+        unit: 'points',
         utilization,
         loadStatus: getLoadStatus(utilization),
         availability: developer.availabilityPercent,
@@ -126,7 +127,7 @@
         assigned,
         delivered,
         deliveryRate,
-        performanceScore: window.PerformanceKpiService.calculatePerformanceScore('qa', deliveryRate, successRate),
+        qualityRate: successRate,
         unit: 'tests',
         utilization,
         loadStatus: getLoadStatus(utilization),
@@ -164,111 +165,95 @@
         && (state.platform === 'All' || member.teamPlatforms.includes(state.platform))
         && (state.load === 'all' || member.loadStatus.key === state.load);
     }).sort((first, second) => {
+      const attentionScore = (member) => (
+        (member.loadStatus.key === 'overloaded' ? 1000 : 0)
+        + (member.blockedTickets * 100)
+        + (member.loadStatus.key === 'high' ? 50 : 0)
+        + Math.max(0, 80 - member.deliveryRate)
+        + Math.max(0, 90 - member.qualityRate)
+      );
       const sortValues = {
-        performance: [first.performanceScore, second.performanceScore],
+        attention: [attentionScore(first), attentionScore(second)],
+        delivery: [first.deliveryRate, second.deliveryRate],
         load: [first.utilization, second.utilization],
-        commits: [first.commits, second.commits],
-        bugs: [first.bugsMetric, second.bugsMetric],
+        quality: [first.qualityRate, second.qualityRate],
       };
-      const [firstValue, secondValue] = sortValues[state.sort] || sortValues.performance;
+      const [firstValue, secondValue] = sortValues[state.sort] || sortValues.attention;
       return secondValue - firstValue || first.name.localeCompare(second.name, 'fr');
     });
+  }
+
+  function getMemberAttention(member) {
+    if (member.loadStatus.key === 'overloaded') {
+      return { tone: 'critical', iconName: 'alert', label: 'Surcharge à arbitrer', detail: `${member.utilization} % de charge pour la capacité disponible.` };
+    }
+    if (member.blockedTickets > 0) {
+      return { tone: 'warning', iconName: 'lock', label: 'Blocage à lever', detail: `${member.blockedTickets} ticket${member.blockedTickets > 1 ? 's' : ''} bloqué${member.blockedTickets > 1 ? 's' : ''}.` };
+    }
+    if (member.loadStatus.key === 'high') {
+      return { tone: 'warning', iconName: 'activity', label: 'Charge à surveiller', detail: 'La marge disponible est faible pour absorber un nouvel imprévu.' };
+    }
+    if (member.deliveryRate < 80) {
+      return { tone: 'warning', iconName: 'clock', label: 'Livraison à surveiller', detail: `${member.deliveryRate} % du volume planifié a été livré ou exécuté.` };
+    }
+    return { tone: 'stable', iconName: 'done', label: 'Aucune attention requise', detail: 'Livraison, charge et qualité sont maîtrisées.' };
   }
 
   function createMemberDrawer(member) {
     if (!member) return '';
     const getTicketTone = (status) => ({ 'To Do': 'todo', 'In Progress': 'progress', Testing: 'testing', Done: 'done', Blocked: 'blocked' }[status] || 'todo');
     const tickets = member.linkedTickets.length
-      ? member.linkedTickets.slice(0, 5).map((ticket) => `<div class="team-associated-item"><span class="status-pill ${getTicketTone(ticket.status)}">${ticket.status}</span><div><strong>${ticket.id} · ${ticket.title}</strong><small>${ticket.platform} · ${ticket.points} pts</small></div></div>`).join('')
+      ? member.linkedTickets.slice(0, 5).map((ticket) => `<div class="team-associated-item"><span class="status-pill ${getTicketTone(ticket.status)}">${ticket.status}</span><div><strong>${ticket.id} · ${ticket.title}</strong><small>${ticket.platform} · ${ticket.points} points</small></div></div>`).join('')
       : '<p class="team-associated-empty">Aucun ticket directement associé.</p>';
-    const bugs = member.linkedBugs.length
-      ? member.linkedBugs.slice(0, 4).map((bug) => `<div class="team-associated-item bug"><span>${icon('bug')}</span><div><strong>${bug.id} · ${bug.title}</strong><small>${bug.platform} · ${bug.status}</small></div></div>`).join('')
-      : '<p class="team-associated-empty">Aucune anomalie associée.</p>';
-    const sprintBreakdown = member.sprintBreakdown.map((sprint) => {
-      const metrics = member.category === 'development'
-        ? `<span><strong>${sprint.delivered} / ${sprint.assigned}</strong><small>points livrés</small></span><span><strong>${sprint.commits}</strong><small>commits</small></span><span><strong>${sprint.bugsLinked}</strong><small>bugs liés</small></span>`
-        : `<span><strong>${sprint.delivered} / ${sprint.assigned}</strong><small>tests exécutés</small></span><span><strong>${sprint.successRate} %</strong><small>réussite</small></span><span><strong>${sprint.bugsFound}</strong><small>bugs détectés</small></span>`;
-      return `<article class="team-sprint-stat-row"><div><strong>${sprint.sprintId}</strong><small>${sprint.sprintName.replace(/^Sprint \d+\s*[—-]\s*/, '')}</small></div><div>${metrics}</div></article>`;
-    }).join('');
+    const attention = getMemberAttention(member);
+    const qualityLabel = member.category === 'development' ? 'Qualité du code' : 'Tests réussis';
+    const activity = member.category === 'development'
+      ? `${member.commits} commits · ${member.pullRequests} Pull requests`
+      : `${member.testsExecuted} tests exécutés · ${member.bugsFound} bugs détectés`;
     return `
       <div class="ticket-drawer-backdrop" id="team-drawer-backdrop">
         <aside class="ticket-drawer team-drawer" role="dialog" aria-modal="true" aria-labelledby="team-drawer-title">
-          <div class="ticket-drawer-header"><div><span class="team-role-badge ${member.category}">${member.categoryLabel}</span><strong>Performance individuelle</strong></div><button type="button" id="close-team-drawer" aria-label="Fermer la fiche du membre">${icon('close')}</button></div>
+          <div class="ticket-drawer-header"><div><span class="team-role-badge ${member.category}">${member.categoryLabel}</span><strong>Fiche individuelle</strong></div><button type="button" id="close-team-drawer" aria-label="Fermer la fiche du membre">${icon('close')}</button></div>
           <div class="ticket-drawer-content">
-            <div class="team-drawer-person"><span class="team-member-avatar">${member.initials}</span><div><h2 id="team-drawer-title">${member.name}</h2><p>${member.role}</p></div></div>
-            <div class="team-drawer-load"><div><span>Taux d’occupation</span><strong class="${member.loadStatus.key}">${member.utilization} %</strong></div><progress class="capacity-progress ${member.loadStatus.key}" max="120" value="${member.utilization}">${member.utilization}%</progress><p>${member.assigned} ${member.unit} planifiés sur une capacité de ${member.capacity} ${member.unit}</p></div>
-            <div class="team-member-progress"><div><span>Progression individuelle</span><strong>${member.deliveryRate}%</strong></div><progress max="100" value="${Math.min(member.deliveryRate, 100)}">${member.deliveryRate}%</progress><p>${member.delivered} ${member.unit} livrés ou exécutés sur ${member.assigned} planifiés.</p></div>
-            <div class="ticket-detail-grid team-detail-grid"><div><span>Charge</span><strong>${member.assigned} ${member.unit}</strong></div><div><span>Livré / exécuté</span><strong>${member.delivered} ${member.unit}</strong></div><div><span>Tickets actifs</span><strong>${member.activeTickets}</strong></div><div><span>Tickets bloqués</span><strong>${member.blockedTickets}</strong></div><div><span>Disponibilité</span><strong>${member.availability} %</strong></div><div><span>${member.activityLabel}</span><strong>${member.activityValue}</strong></div>${member.successRate ? `<div><span>Taux de succès QA</span><strong>${member.successRate} %</strong></div>` : ''}</div>
-            <section class="team-sprint-breakdown"><div class="team-sprint-breakdown-head"><div><span>Évolution par sprint</span><strong>${member.sprintCount} sprint${member.sprintCount > 1 ? 's' : ''} consolidé${member.sprintCount > 1 ? 's' : ''}</strong></div>${icon('activity')}</div><div class="team-sprint-stat-list">${sprintBreakdown}</div></section>
+            <div class="team-drawer-person"><span class="team-member-avatar ${member.category}">${member.initials}</span><div><h2 id="team-drawer-title">${member.name}</h2><p>${member.role} · ${member.teamPlatforms.join(' / ')}</p></div></div>
+            <div class="team-drawer-attention ${attention.tone}"><span>${icon(attention.iconName)}</span><div><strong>${attention.label}</strong><p>${attention.detail}</p></div></div>
+            <div class="team-primary-metrics">
+              <article><span>Livraison</span><strong>${member.deliveryRate} %</strong><small>${member.delivered} / ${member.assigned} ${member.unit}</small></article>
+              <article class="${member.loadStatus.key === 'overloaded' ? 'critical' : ''}"><span>Charge ${termHelp('Part de la capacité disponible déjà affectée au membre.')}</span><strong>${member.utilization} %</strong><small>${member.loadStatus.label}</small></article>
+              <article><span>Qualité</span><strong>${member.qualityRate} %</strong><small>${qualityLabel}</small></article>
+            </div>
+            <p class="team-drawer-activity">${activity} · ${member.activeTickets} ticket${member.activeTickets > 1 ? 's' : ''} actif${member.activeTickets > 1 ? 's' : ''}</p>
             <section class="team-associated-section"><div><span>Tickets associés</span><strong>${member.linkedTickets.length}</strong></div><div class="team-associated-list">${tickets}</div></section>
-            <section class="team-associated-section"><div><span>Anomalies liées</span><strong>${member.linkedBugs.length}</strong></div><div class="team-associated-list">${bugs}</div></section>
-            <div class="team-recommendation"><span aria-hidden="true">${icon('lightbulb')}</span><div><strong>Recommandation de capacité</strong><p>${member.recommendation}</p></div></div>
+            <div class="team-recommendation"><span aria-hidden="true">${icon('lightbulb')}</span><div><strong>Action recommandée</strong><p>${member.recommendation}</p></div></div>
           </div>
         </aside>
       </div>`;
   }
 
-  function createCapacityAlerts(members) {
-    const overloaded = members.filter((member) => member.loadStatus.key === 'overloaded');
-    const blocked = members.filter((member) => member.blockedTickets > 0);
-    const available = members.filter((member) => member.loadStatus.key === 'available');
-    const alerts = [
-      ...overloaded.map((member) => ({ member, tone: 'critical', title: `${member.name} à ${member.utilization} %`, detail: 'Charge supérieure à la capacité.' })),
-      ...blocked.map((member) => ({ member, tone: 'warning', title: `${member.name} possède un blocage`, detail: `${member.blockedTickets} ticket nécessite une escalade.` })),
-      ...available.slice(0, 1).map((member) => ({ member, tone: 'info', title: `${member.name} est disponible`, detail: 'Capacité mobilisable sur une priorité.' })),
-    ];
-    return alerts.slice(0, 4).map((alert) => `
-      <button type="button" class="capacity-alert ${alert.tone}" data-member-id="${alert.member.memberId}"><span aria-hidden="true">${icon(alert.tone === 'critical' ? 'alert' : alert.tone === 'warning' ? 'lock' : 'velocity')}</span><div><strong>${alert.title}</strong><p>${alert.detail}</p></div><i>${icon('arrowRight')}</i></button>`).join('');
-  }
-
-  function createOverloadBanner(members) {
-    const overloaded = members.filter((member) => member.loadStatus.key === 'overloaded');
-    if (!overloaded.length) return '<div class="team-overload-banner stable"><span>' + icon('done') + '</span><div><strong>Charge maîtrisée</strong><p>Aucune surcharge dans la sélection actuelle.</p></div></div>';
-    const people = overloaded.map((member) => `<button type="button" data-member-id="${member.memberId}"><span>${member.initials}</span><strong>${member.name}</strong><i>${member.utilization}%</i></button>`).join('');
-    return `<div class="team-overload-banner critical"><span>${icon('alert')}</span><div><strong>${overloaded.length} surcharge${overloaded.length > 1 ? 's' : ''} à arbitrer</strong><p>Rééquilibrez la charge avant d’ajouter de nouveaux tickets.</p></div><div class="team-overload-people">${people}</div></div>`;
-  }
-
-  function createTeamComparison(members, sprintCount) {
-    const groups = [
-      { key: 'development', label: 'Développeurs', iconName: 'code', members: members.filter((member) => member.category === 'development') },
-      { key: 'qa', label: 'Testeurs / QA', iconName: 'qa', members: members.filter((member) => member.category === 'qa') },
-    ];
-    const cards = groups.map((group) => {
-      const count = group.members.length;
-      const averageLoad = count ? Math.round(sum(group.members, 'utilization') / count) : 0;
-      const assigned = sum(group.members, 'assigned');
-      const delivered = sum(group.members, 'delivered');
-      const execution = assigned ? Math.round((delivered / assigned) * 100) : 0;
-      const activeTickets = sum(group.members, 'activeTickets');
-      const activity = group.key === 'development' ? sum(group.members, 'commits') : sum(group.members, 'bugsFound');
-      const activityLabel = group.key === 'development' ? 'commits' : 'bugs détectés';
-      return `<article class="team-comparison-card ${group.key}"><div class="team-comparison-head"><span>${icon(group.iconName)}</span><div><small>Groupe</small><h4>${group.label}</h4></div><strong>${count}</strong></div><div class="team-comparison-progress"><div><span>Exécution</span><strong>${execution}%</strong></div><progress max="100" value="${Math.min(execution, 100)}">${execution}%</progress></div><div class="team-comparison-facts"><span><small>Charge moyenne</small><strong>${averageLoad}%</strong></span><span><small>Tickets actifs</small><strong>${activeTickets}</strong></span><span><small>${activityLabel}</small><strong>${activity}</strong></span></div></article>`;
-    }).join('');
-    return `<section class="team-comparison-section"><div class="sprint-platforms-title"><div><span>Comparaison métier</span><h3>Développeurs vs Testeurs / QA</h3></div><p>Charge, exécution et activité sur ${sprintCount} sprint${sprintCount > 1 ? 's' : ''}</p></div><div class="team-comparison-grid">${cards}</div></section>`;
-  }
-
-  function createTeamSection(category, members, sprintCount) {
-    const isDevelopment = category === 'development';
-    const heading = isDevelopment ? 'Développeurs' : 'Testeurs / QA';
-    const caption = isDevelopment
-      ? `Livraison et activité technique · ${sprintCount} sprint${sprintCount > 1 ? 's' : ''}`
-      : `Validation et qualité · ${sprintCount} sprint${sprintCount > 1 ? 's' : ''}`;
-    const columns = isDevelopment
-      ? '<th>Membre</th><th>Rôle</th><th>Tickets actifs</th><th>Points livrés</th><th>Commits</th><th>PR</th><th>Bugs liés</th>'
-      : '<th>Membre</th><th>Rôle</th><th>Tickets actifs</th><th>Tests exécutés</th><th>Bugs détectés</th><th>Réussite</th>';
+  function createUnifiedTeamList(members, sprintCount) {
     const rows = members.map((member) => {
-      const metrics = isDevelopment
-        ? `<td>${member.activeTickets}</td><td><strong>${member.delivered} pts</strong></td><td>${member.commits}</td><td>${member.pullRequests}</td><td><span class="blocked-count ${member.bugsLinked ? 'active' : ''}">${member.bugsLinked}</span></td>`
-        : `<td>${member.activeTickets}</td><td><strong>${member.testsExecuted}</strong></td><td>${member.bugsFound}</td><td>${member.successRate} %</td>`;
-      return `<tr class="ticket-row team-member-row ${member.loadStatus.key === 'overloaded' ? 'is-overloaded' : ''}" data-member-id="${member.memberId}" tabindex="0" aria-label="Ouvrir la fiche de ${member.name}"><td><div class="team-table-person"><span class="team-member-avatar ${member.category}">${member.initials}</span><div><strong>${member.name}</strong><small>${member.categoryLabel}</small>${member.loadStatus.key === 'overloaded' ? '<i class="team-overload-badge">Surcharge</i>' : ''}</div></div></td><td>${member.role}</td>${metrics}</tr>`;
-    }).join('') || `<tr class="tickets-empty-row"><td colspan="${isDevelopment ? 7 : 6}"><strong>Aucun membre trouvé</strong><p>Modifiez ou réinitialisez les filtres.</p></td></tr>`;
+      const attention = getMemberAttention(member);
+      const qualityLabel = member.category === 'development' ? 'Qualité du code' : 'Tests réussis';
+      const activity = member.category === 'development'
+        ? `${member.commits} commits · ${member.pullRequests} Pull requests`
+        : `${member.testsExecuted} tests exécutés · ${member.bugsFound} bugs détectés`;
+      return `
+        <button type="button" class="team-focus-row ${attention.tone} ${member.loadStatus.key === 'overloaded' ? 'is-overloaded' : ''}" data-member-id="${member.memberId}" aria-label="Ouvrir la fiche de ${member.name}">
+          <span class="team-focus-identity"><i class="team-member-avatar ${member.category}">${member.initials}</i><span><strong>${member.name}</strong><small>${member.role} · ${member.categoryLabel}</small><em>${activity}</em></span></span>
+          <span class="team-focus-metric"><small>Livraison</small><strong>${member.deliveryRate} %</strong><em>${member.delivered} / ${member.assigned} ${member.unit}</em></span>
+          <span class="team-focus-metric load ${member.loadStatus.key}"><small>Charge</small><strong>${member.utilization} %</strong><em>${member.loadStatus.label}</em></span>
+          <span class="team-focus-metric"><small>Qualité</small><strong>${member.qualityRate} %</strong><em>${qualityLabel}</em></span>
+          <span class="team-focus-attention ${attention.tone}"><i>${icon(attention.iconName)}</i><span><strong>${attention.label}</strong><small>${attention.detail}</small></span></span>
+          <i class="team-focus-arrow">${icon('arrowRight')}</i>
+        </button>`;
+    }).join('');
 
-    return `<article class="tickets-table-panel team-section-panel"><div class="tickets-table-meta"><p><strong>${heading}</strong></p><span>${caption}</span></div><div class="table-wrap"><table class="tickets-table team-section-table ${category}"><thead><tr>${columns}</tr></thead><tbody>${rows}</tbody></table></div></article>`;
+    return `<section class="team-focus-list"><div class="team-focus-list-head"><div><span>Vue unifiée</span><h3>Développeurs et Testeurs / QA</h3></div><p>${members.length} membre${members.length > 1 ? 's' : ''} · ${sprintCount} sprint${sprintCount > 1 ? 's' : ''}</p></div><div class="team-focus-columns" aria-hidden="true"><span>Membre</span><span>Livraison</span><span>Charge</span><span>Qualité</span><span>Attention</span><span></span></div><div class="team-focus-rows">${rows}</div></section>`;
   }
 
   function hydrateTeamIcons() {
     document.querySelector('.team-drawer .ticket-drawer-note')?.remove();
-    const kpiIcons = ['users', 'storyPoints', 'tests', 'alert'];
+    const kpiIcons = ['users', 'activity', 'alert'];
     document.querySelectorAll('.team-kpi-grid article').forEach((card, index) => {
       if (!card.querySelector('.team-kpi-icon')) card.insertAdjacentHTML('afterbegin', `<span class="team-kpi-icon">${icon(kpiIcons[index])}</span>`);
     });
@@ -300,7 +285,7 @@
       state.query = '';
       state.role = 'all';
       state.load = 'all';
-      state.sort = 'performance';
+      state.sort = 'attention';
       render();
     });
     document.querySelectorAll('[data-member-id]').forEach((element) => {
@@ -354,27 +339,19 @@
       : `Vue consolidée de la capacité, des contributions et de la qualité sur les ${sprintCount} sprints sélectionnés.`;
     const members = buildMembers(data, selectedSprintIds);
     const visibleMembers = getFilteredMembers(members);
-    const developers = visibleMembers.filter((member) => member.category === 'development');
-    const testers = visibleMembers.filter((member) => member.category === 'qa');
     const overloadedCount = visibleMembers.filter((member) => member.loadStatus.key === 'overloaded').length;
-    const blockedCount = visibleMembers.reduce((total, member) => total + member.blockedTickets, 0);
+    const attentionCount = visibleMembers.filter((member) => getMemberAttention(member).tone !== 'stable').length;
+    const averageLoad = visibleMembers.length ? Math.round(sum(visibleMembers, 'utilization') / visibleMembers.length) : 0;
     const selectedMember = members.find((member) => member.memberId === state.selectedMemberId);
     const activeFilters = (state.query ? 1 : 0) + (state.role !== 'all' ? 1 : 0) + (state.load !== 'all' ? 1 : 0);
-    const comparisonMembers = state.platform === 'All' ? members : members.filter((member) => member.teamPlatforms.includes(state.platform));
-    const teamSections = [
-      state.role !== 'qa' ? createTeamSection('development', developers, sprintCount) : '',
-      state.role !== 'development' ? createTeamSection('qa', testers, sprintCount) : '',
-    ].join('');
 
     container.innerHTML = `
       <section class="module-page team-capacity-page">
         <div class="team-page-header"><div><span class="module-kicker">${selectedEpic?.key || 'Epic'} · ${context.platform === 'All' ? 'Global' : context.platform}</span><h2>${scopeTitle}</h2><p>${scopeDescription}</p></div><span class="team-health ${overloadedCount ? 'warning' : ''}"><i></i>${overloadedCount ? `${overloadedCount} surcharge${overloadedCount > 1 ? 's' : ''}` : 'Charge équilibrée'}</span></div>
-        <div class="team-filter-bar team-search-filters"><label class="ticket-search-field"><span aria-hidden="true">⌕</span><input id="team-search" type="search" placeholder="Rechercher un nom ou un rôle…" autocomplete="off"></label><select data-team-filter="role" aria-label="Filtrer par métier"><option value="all">Tous les métiers</option><option value="development" ${state.role === 'development' ? 'selected' : ''}>Développeurs</option><option value="qa" ${state.role === 'qa' ? 'selected' : ''}>Testeurs / QA</option></select><select data-team-filter="load" aria-label="Filtrer par charge"><option value="all">Toutes les charges</option><option value="overloaded" ${state.load === 'overloaded' ? 'selected' : ''}>Surcharge</option><option value="high" ${state.load === 'high' ? 'selected' : ''}>Charge élevée</option><option value="balanced" ${state.load === 'balanced' ? 'selected' : ''}>Équilibrée</option><option value="available" ${state.load === 'available' ? 'selected' : ''}>Disponible</option></select><select data-team-filter="sort" aria-label="Trier l’équipe"><option value="performance" ${state.sort === 'performance' ? 'selected' : ''}>Performance</option><option value="load" ${state.sort === 'load' ? 'selected' : ''}>Charge</option><option value="commits" ${state.sort === 'commits' ? 'selected' : ''}>Commits</option><option value="bugs" ${state.sort === 'bugs' ? 'selected' : ''}>Bugs</option></select><button type="button" id="reset-team-filters" class="ticket-filter-reset">↺<span>Réinitialiser</span>${activeFilters ? `<i>${activeFilters}</i>` : ''}</button></div>
-        ${visibleMembers.length ? createOverloadBanner(visibleMembers) : ''}
+        <div class="team-kpi-grid team-summary-grid"><article><span>Membres</span><strong>${visibleMembers.length}</strong><small>${visibleMembers.filter((member) => member.category === 'development').length} développeur${visibleMembers.filter((member) => member.category === 'development').length > 1 ? 's' : ''} · ${visibleMembers.filter((member) => member.category === 'qa').length} QA</small></article><article class="${averageLoad > 100 ? 'warning' : ''}"><span>Charge moyenne</span><strong>${averageLoad} %</strong><small>capacité affectée sur la sélection</small></article><article class="${attentionCount ? 'warning' : ''}"><span>Alertes</span><strong>${attentionCount}</strong><small>membre${attentionCount > 1 ? 's' : ''} à examiner</small></article></div>
+        <div class="team-filter-bar team-search-filters"><label class="ticket-search-field"><span aria-hidden="true">⌕</span><input id="team-search" type="search" placeholder="Rechercher un nom ou un rôle…" autocomplete="off"></label><select data-team-filter="role" aria-label="Filtrer par métier"><option value="all">Tous les métiers</option><option value="development" ${state.role === 'development' ? 'selected' : ''}>Développeurs</option><option value="qa" ${state.role === 'qa' ? 'selected' : ''}>Testeurs / QA</option></select><select data-team-filter="load" aria-label="Filtrer par charge"><option value="all">Toutes les charges</option><option value="overloaded" ${state.load === 'overloaded' ? 'selected' : ''}>Surcharge</option><option value="high" ${state.load === 'high' ? 'selected' : ''}>Charge élevée</option><option value="balanced" ${state.load === 'balanced' ? 'selected' : ''}>Équilibrée</option><option value="available" ${state.load === 'available' ? 'selected' : ''}>Disponible</option></select><select data-team-filter="sort" aria-label="Trier l’équipe"><option value="attention" ${state.sort === 'attention' ? 'selected' : ''}>Attention prioritaire</option><option value="delivery" ${state.sort === 'delivery' ? 'selected' : ''}>Livraison</option><option value="load" ${state.sort === 'load' ? 'selected' : ''}>Charge</option><option value="quality" ${state.sort === 'quality' ? 'selected' : ''}>Qualité</option></select><button type="button" id="reset-team-filters" class="ticket-filter-reset">↺<span>Réinitialiser</span>${activeFilters ? `<i>${activeFilters}</i>` : ''}</button></div>
         ${!visibleMembers.length ? window.ViewStateService.template('noResults', { compact: true, actionLabel: 'Réinitialiser les filtres', actionId: 'empty-reset-team-filters' }) : `
-        <div class="team-kpi-grid"><article><span>Membres affichés</span><strong>${visibleMembers.length}</strong><small>${developers.length} Dev · ${testers.length} QA</small></article><article><span>Capacité Développement</span><strong>${sum(developers, 'assigned')} / ${sum(developers, 'capacity')}</strong><small>story points · ${sprintCount} sprint${sprintCount > 1 ? 's' : ''}</small></article><article><span>Capacité QA</span><strong>${sum(testers, 'assigned')} / ${sum(testers, 'capacity')}</strong><small>tests planifiés · ${sprintCount} sprint${sprintCount > 1 ? 's' : ''}</small></article><article class="${overloadedCount + blockedCount ? 'warning' : ''}"><span>Alertes de charge</span><strong>${overloadedCount + blockedCount}</strong><small>surcharges et blocages</small></article></div>
-        ${createTeamComparison(comparisonMembers, sprintCount)}
-        <div class="team-sections-grid">${teamSections}</div>
+        ${createUnifiedTeamList(visibleMembers, sprintCount)}
         `}
       </section>${createMemberDrawer(selectedMember)}`;
     hydrateTeamIcons();
@@ -392,7 +369,7 @@
       state.query = '';
       state.role = 'all';
       state.load = 'all';
-      state.sort = 'performance';
+      state.sort = 'attention';
       render();
     });
     } catch (error) {

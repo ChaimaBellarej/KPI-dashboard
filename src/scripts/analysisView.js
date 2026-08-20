@@ -82,11 +82,11 @@
     const lastVelocity = metrics.sprints.at(-1)?.deliveredPoints || 0;
     const velocityDelta = lastVelocity - firstVelocity;
     const cards = [
-      ['velocity', 'green', 'Vélocité moyenne', `${metrics.averageVelocity} pts`, `${velocityDelta >= 0 ? '+' : ''}${velocityDelta} pts`, velocityDelta >= 0 ? 'positive' : 'negative', `sur ${metrics.sprints.length} sprints`],
-      ['sparkles', 'blue', 'Prévision prochain sprint', `${metrics.forecast} pts`, 'Projection', 'info', 'selon la tendance récente'],
+      ['velocity', 'green', 'Vélocité moyenne', `${metrics.averageVelocity} points`, `${velocityDelta >= 0 ? '+' : ''}${velocityDelta} points`, velocityDelta >= 0 ? 'positive' : 'negative', `sur ${metrics.sprints.length} sprints`],
+      ['sparkles', 'blue', 'Prévision prochain sprint', `${metrics.forecast} points`, 'Projection', 'info', 'selon la tendance récente'],
       ['percentage', 'green', 'Complétion moyenne', `${metrics.averageCompletion} %`, metrics.averageCompletion >= 80 ? 'Maîtrisée' : 'À renforcer', metrics.averageCompletion >= 80 ? 'positive' : 'warning', 'points livrés / planifiés'],
       ['done', 'purple', 'Résolution des bugs', `${metrics.resolutionRate} %`, metrics.resolutionRate >= 90 ? 'Bon niveau' : 'En retrait', metrics.resolutionRate >= 90 ? 'positive' : 'warning', 'bugs résolus / bugs créés'],
-      ['pullRequest', 'blue', 'Première revue PR', `${metrics.averageReview} h`, metrics.averageReview <= 8 ? 'Objectif atteint' : 'À réduire', metrics.averageReview <= 8 ? 'positive' : 'warning', 'délai moyen de revue'],
+      ['pullRequest', 'blue', 'Première revue d’une pull request (PR)', `${metrics.averageReview} h`, metrics.averageReview <= 8 ? 'Objectif atteint' : 'À réduire', metrics.averageReview <= 8 ? 'positive' : 'warning', 'délai moyen de revue'],
       ['users', 'orange', 'Charge développement', `${metrics.capacityRate} %`, metrics.overloadedMembers.length ? `${metrics.overloadedMembers.length} surcharge` : 'Équilibrée', metrics.overloadedMembers.length ? 'warning' : 'positive', 'capacité actuellement assignée'],
     ];
 
@@ -195,7 +195,7 @@
     if (blockedTicket) recommendations.push(['critical', '1', 'Sécuriser le périmètre du sprint', `${blockedTicket.id} bloque une dépendance critique. Reprioriser jusqu’à 8 points si elle n’est pas levée sous 24 h.`, 'blocked', null, null]);
     if (criticalBug) recommendations.push(['critical', '2', `Prioriser ${criticalBug.id}`, `${criticalBug.title} présente un impact ${criticalBug.impact.toLowerCase()} en ${criticalBug.environment.toLowerCase()}.`, 'bugs', null, null]);
     if (overloadedMember) recommendations.push(['warning', '3', `Rééquilibrer la charge de ${overloadedMember.name}`, `${overloadedMember.assignedPoints} points assignés pour une capacité de ${overloadedMember.capacityPoints}. Transférer 2 à 3 points.`, 'overload', null, null]);
-    if (reviewerlessPullRequest) recommendations.push(['info', '4', `Assigner un reviewer à la PR #${reviewerlessPullRequest.id}`, 'La pull request active ne possède aucun reviewer et peut ralentir le flux de livraison.', 'reviews', null, null]);
+    if (reviewerlessPullRequest) recommendations.push(['info', '4', `Assigner un reviewer à la pull request (PR) #${reviewerlessPullRequest.id}`, 'La pull request active ne possède aucun reviewer et peut ralentir le flux de livraison.', 'reviews', null, null]);
     if (!recommendations.length) recommendations.push(['success', 'done', 'Aucune action urgente', 'Les indicateurs restent dans les seuils attendus pour la période sélectionnée.', null, 'dashboard', 'Retour au dashboard']);
 
     return recommendations.slice(0, 4).map(([tone, index, title, detail, alertType, page, action]) => `<article class="analysis-recommendation ${tone} ${alertType ? 'clickable' : ''}" ${alertType ? `data-analysis-alert="${alertType}" role="button" tabindex="0" aria-label="Afficher les éléments concernés par ${title}"` : ''}><span>${index === 'done' ? icon('done') : index}</span><div><strong>${title}</strong><p>${detail}</p></div>${alertType ? `<em>Voir les éléments ${icon('arrowRight')}</em>` : page ? `<button type="button" data-analysis-go="${page}">${action} ${icon('arrowRight')}</button>` : ''}</article>`).join('');
@@ -248,8 +248,8 @@
   function createSprintVariations(selectedSprint, previousSprint, scopedMetric, previousMetric) {
     const previousLabel = previousSprint?.id || 'aucun sprint antérieur';
     const variations = [
-      ['percentage', 'Complétion', `${scopedMetric.completionRate}%`, createVariationValue(scopedMetric.completionRate, previousMetric?.completionRate, ' pts')],
-      ['storyPoints', 'Points livrés', `${scopedMetric.deliveredStoryPoints} pts`, createVariationValue(scopedMetric.deliveredStoryPoints, previousMetric?.deliveredStoryPoints, ' pts')],
+      ['percentage', 'Complétion', `${scopedMetric.completionRate} %`, createVariationValue(scopedMetric.completionRate, previousMetric?.completionRate, ' points de %')],
+      ['storyPoints', 'Points livrés', `${scopedMetric.deliveredStoryPoints} points`, createVariationValue(scopedMetric.deliveredStoryPoints, previousMetric?.deliveredStoryPoints, ' points')],
       ['bug', 'Bugs ouverts', scopedMetric.openBugs, createVariationValue(scopedMetric.openBugs, previousMetric?.openBugs, '', true)],
       ['blocked', 'Tickets bloqués', scopedMetric.ticketsBlocked, createVariationValue(scopedMetric.ticketsBlocked, previousMetric?.ticketsBlocked, '', true)],
     ];
@@ -269,7 +269,7 @@
 
   function getAlertItems(alertType, data, metrics, isHistorical) {
     if (isHistorical) return [];
-    const asTicket = (ticket) => ({ kind: 'Ticket', id: ticket.id, title: ticket.title, meta: `${ticket.platform} · ${ticket.status} · ${ticket.points} pts`, description: ticket.description, tone: ticket.status === 'Blocked' ? 'critical' : 'info' });
+    const asTicket = (ticket) => ({ kind: 'Ticket', id: ticket.id, title: ticket.title, meta: `${ticket.platform} · ${ticket.status} · ${ticket.points} points`, description: ticket.description, tone: ticket.status === 'Blocked' ? 'critical' : 'info' });
     const asBug = (bug) => ({ kind: 'Bug', id: bug.id, title: bug.title, meta: `${bug.platform} · ${bug.severity} · ${bug.status}`, description: bug.description, tone: bug.severity === 'Critical' ? 'critical' : 'warning', linkedTicket: bug.linkedTicket });
     const asPullRequest = (pullRequest) => ({ kind: 'Pull request', id: `#${pullRequest.id}`, title: pullRequest.title, meta: `${pullRequest.repository} · ${pullRequest.author} · ${pullRequest.checks}`, description: pullRequest.description, tone: pullRequest.checks === 'Failed' ? 'critical' : 'warning' });
 
@@ -368,7 +368,7 @@
 
     return `<section class="analysis-platform-section"><div class="analysis-section-title"><div><span>${activePlatform === 'All' ? 'Comparaison' : 'Périmètre actif'}</span><h3>${activePlatform === 'All' ? 'Web / Mobile' : activePlatform}</h3></div><p>Les écarts utiles pour décider où agir en priorité.</p></div><div class="analysis-platform-grid">${cards.map((card) => {
       const risk = card.metrics.criticalBugs || card.metrics.ticketsBlocked ? 'warning' : 'stable';
-      return `<article class="analysis-platform-card ${card.key}"><div class="analysis-platform-head"><span>${icon(card.icon)}</span><div><small>Périmètre</small><h4>${card.label}</h4></div><strong class="${risk}">${risk === 'warning' ? 'À surveiller' : 'Stable'}</strong></div><div class="analysis-platform-score"><strong>${card.metrics.completionRate}%</strong><progress max="100" value="${card.metrics.completionRate}">${card.metrics.completionRate}%</progress><span>${card.metrics.deliveredStoryPoints}/${card.metrics.plannedStoryPoints} pts</span></div><ul>${card.alerts.map((alert) => `<li>${alert}</li>`).join('')}</ul></article>`;
+      return `<article class="analysis-platform-card ${card.key}"><div class="analysis-platform-head"><span>${icon(card.icon)}</span><div><small>Périmètre</small><h4>${card.label}</h4></div><strong class="${risk}">${risk === 'warning' ? 'À surveiller' : 'Stable'}</strong></div><div class="analysis-platform-score"><strong>${card.metrics.completionRate}%</strong><progress max="100" value="${card.metrics.completionRate}">${card.metrics.completionRate}%</progress><span>${card.metrics.deliveredStoryPoints}/${card.metrics.plannedStoryPoints} points</span></div><ul>${card.alerts.map((alert) => `<li>${alert}</li>`).join('')}</ul></article>`;
     }).join('')}</div></section>`;
   }
 
@@ -498,7 +498,7 @@
 
         <div class="analysis-risk-summary">
           <article class="analysis-risk-lead"><span>${context.platform === 'All' ? 'Risque global du sprint' : `Risque du périmètre ${context.platform}`}</span><strong class="${riskLabel === 'Faible' ? 'stable' : 'warning'}">${riskLabel}</strong><p>${riskCount} signal${riskCount === 1 ? '' : 'aux'} nécessite${riskCount === 1 ? '' : 'nt'} une attention.</p><button type="button" id="toggle-risk-explanation" aria-expanded="${state.riskExplanationOpen}">${icon('info')} ${state.riskExplanationOpen ? 'Masquer le calcul' : 'Comprendre le calcul'}</button></article>
-          <div class="analysis-risk-facts"><button type="button" data-analysis-alert="blocked"><span>${icon('blocked')}</span><small>Tickets bloqués</small><strong>${metrics.blockedTickets.length}</strong><em>Voir les tickets</em></button><button type="button" data-analysis-alert="bugs"><span>${icon('bug')}</span><small>Bugs critiques</small><strong>${metrics.criticalBugs.length}</strong><em>Voir les tickets liés</em></button><button type="button" data-analysis-alert="overload"><span>${icon('users')}</span><small>Surcharges</small><strong>${isHistorical ? '—' : metrics.overloadedMembers.length}</strong><em>Voir les tickets liés</em></button><button type="button" data-analysis-alert="checks"><span>${icon('pullRequest')}</span><small>Contrôles en échec</small><strong>${isHistorical ? '—' : metrics.failedChecks.length}</strong><em>Voir les éléments</em></button></div>
+          <div class="analysis-risk-facts"><button type="button" data-analysis-alert="blocked" title="Tickets immobilisés par une dépendance ou une décision non résolue."><span>${icon('blocked')}</span><small>Tickets bloqués</small><strong>${metrics.blockedTickets.length}</strong><em>Voir les tickets</em></button><button type="button" data-analysis-alert="bugs" title="Anomalies critiques encore ouvertes sur le périmètre sélectionné."><span>${icon('bug')}</span><small>Bugs critiques</small><strong>${metrics.criticalBugs.length}</strong><em>Voir les tickets liés</em></button><button type="button" data-analysis-alert="overload" title="Membres dont la charge planifiée dépasse leur capacité disponible."><span>${icon('users')}</span><small>Surcharges</small><strong>${isHistorical ? '—' : metrics.overloadedMembers.length}</strong><em>Voir les tickets liés</em></button><button type="button" data-analysis-alert="checks" title="Pull requests dont les contrôles automatiques ne sont pas validés."><span>${icon('pullRequest')}</span><small>Contrôles en échec</small><strong>${isHistorical ? '—' : metrics.failedChecks.length}</strong><em>Voir les éléments</em></button></div>
         </div>
 
         ${createRiskExplanation(metrics, scopedMetric)}
