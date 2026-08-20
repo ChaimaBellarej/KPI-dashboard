@@ -1,4 +1,15 @@
 (function createFakeDataService() {
+  const PERSON_ALIASES = Object.freeze({
+    'Lina Moreau': 'Dev 1',
+    'Hugo Bernard': 'Dev 2',
+    'Mehdi El Amrani': 'Dev 3',
+    'Chloé Robert': 'Dev 4',
+    'Noah Petit': 'Dev 5',
+    'Sarah Cohen': 'Testeur 1',
+    'Émilie Laurent': 'Testeur 2',
+    'Rayan Dubois': 'Testeur 3',
+  });
+
   const data = {
     projects: [
       {
@@ -66,19 +77,19 @@
     ],
     epics: [
       {
-        id: 'EPIC-CX', key: 'CX-120', name: 'Parcours client omnicanal', status: 'En cours',
+        id: 'EPIC-CX', key: 'EPIC-1', name: 'Epic 1', status: 'En cours',
         objective: 'Unifier l’identité, le catalogue et le parcours de souscription sur Web et Mobile.',
         owner: 'Alex Martin', sprintIds: ['SPR-24', 'SPR-23', 'SPR-22'],
       },
       {
-        id: 'EPIC-CORE', key: 'CORE-48', name: 'Fiabilité du socle et des opérations', status: 'Terminé',
+        id: 'EPIC-CORE', key: 'EPIC-2', name: 'Epic 2', status: 'Terminé',
         objective: 'Consolider la facturation, l’automatisation et le socle technique de livraison.',
         owner: 'Noah Petit', sprintIds: ['SPR-21', 'SPR-20'],
       },
     ],
     currentSprint: {
       id: 'SPR-24',
-      name: 'Sprint 24 — Expérience client',
+      name: 'Sprint 1',
       goal: 'Finaliser le nouveau parcours de souscription et fiabiliser les notifications.',
       startDate: '2026-08-03',
       endDate: '2026-08-14',
@@ -228,15 +239,15 @@
       { id: 'BUG-101', title: 'Libellé mobile tronqué', platform: 'Mobile', severity: 'Minor', status: 'Closed', assignee: 'Lina Moreau', reporter: 'Rayan Dubois', createdAt: '2026-08-04', updatedAt: '2026-08-05', ageDays: 1, impact: 'Faible', environment: 'Préproduction', linkedTicket: 'CD-350', targetDays: 7, description: 'Le libellé du bouton de confirmation était tronqué sous 360 pixels.', recommendation: 'Correctif livré et validé par la QA.' },
     ],
     bugTrend: [
-      { sprint: 'S20', created: 8, resolved: 6 },
-      { sprint: 'S21', created: 6, resolved: 7 },
-      { sprint: 'S22', created: 7, resolved: 5 },
-      { sprint: 'S23', created: 5, resolved: 6 },
-      { sprint: 'S24', created: 6, resolved: 1 },
+      { sprint: 'Sprint 5', created: 8, resolved: 6 },
+      { sprint: 'Sprint 4', created: 6, resolved: 7 },
+      { sprint: 'Sprint 3', created: 7, resolved: 5 },
+      { sprint: 'Sprint 2', created: 5, resolved: 6 },
+      { sprint: 'Sprint 1', created: 6, resolved: 1 },
     ],
     sprints: [
       {
-        id: 'SPR-24', name: 'Sprint 24 — Expérience client', status: 'En cours',
+        id: 'SPR-24', name: 'Sprint 1', status: 'En cours',
         goal: 'Finaliser le nouveau parcours de souscription et fiabiliser les notifications.',
         startDate: '2026-08-03', endDate: '2026-08-14', plannedPoints: 74, deliveredPoints: 57,
         tickets: { toDo: 2, inProgress: 1, testing: 1, done: 6, blocked: 1 }, openBugs: 5,
@@ -247,7 +258,7 @@
         burndown: [74, 70, 64, 58, 50, 42, 35, 29, 22, 17],
       },
       {
-        id: 'SPR-23', name: 'Sprint 23 — Identité & accès', status: 'Terminé',
+        id: 'SPR-23', name: 'Sprint 2', status: 'Terminé',
         goal: 'Déployer le SSO entreprise et renforcer la gestion des sessions utilisateurs.',
         startDate: '2026-07-20', endDate: '2026-07-31', plannedPoints: 68, deliveredPoints: 51,
         tickets: { toDo: 0, inProgress: 0, testing: 0, done: 10, blocked: 0 }, openBugs: 1,
@@ -258,7 +269,7 @@
         burndown: [68, 65, 59, 53, 46, 39, 33, 27, 21, 17],
       },
       {
-        id: 'SPR-22', name: 'Sprint 22 — Performance catalogue', status: 'Terminé',
+        id: 'SPR-22', name: 'Sprint 3', status: 'Terminé',
         goal: 'Réduire les temps de réponse du catalogue et stabiliser les imports produits.',
         startDate: '2026-07-06', endDate: '2026-07-17', plannedPoints: 63, deliveredPoints: 47,
         tickets: { toDo: 0, inProgress: 0, testing: 0, done: 9, blocked: 0 }, openBugs: 0,
@@ -269,7 +280,7 @@
         burndown: [63, 60, 55, 50, 43, 37, 31, 25, 20, 16],
       },
       {
-        id: 'SPR-21', name: 'Sprint 21 — Facturation', status: 'Terminé',
+        id: 'SPR-21', name: 'Sprint 4', status: 'Terminé',
         goal: 'Automatiser les contrôles de facturation et améliorer le suivi des paiements.',
         startDate: '2026-06-22', endDate: '2026-07-03', plannedPoints: 60, deliveredPoints: 49,
         tickets: { toDo: 0, inProgress: 0, testing: 0, done: 11, blocked: 0 }, openBugs: 2,
@@ -280,7 +291,7 @@
         burndown: [60, 55, 50, 43, 38, 31, 25, 19, 14, 11],
       },
       {
-        id: 'SPR-20', name: 'Sprint 20 — Socle technique', status: 'Terminé',
+        id: 'SPR-20', name: 'Sprint 5', status: 'Terminé',
         goal: 'Mettre à niveau le socle applicatif et consolider la chaîne de déploiement.',
         startDate: '2026-06-08', endDate: '2026-06-19', plannedPoints: 58, deliveredPoints: 44,
         tickets: { toDo: 0, inProgress: 0, testing: 0, done: 8, blocked: 0 }, openBugs: 1,
@@ -292,13 +303,44 @@
       },
     ],
     velocityHistory: [
-      { sprint: 'S20', points: 44 },
-      { sprint: 'S21', points: 49 },
-      { sprint: 'S22', points: 47 },
-      { sprint: 'S23', points: 51 },
-      { sprint: 'S24', points: 57 },
+      { sprint: 'Sprint 5', points: 44 },
+      { sprint: 'Sprint 4', points: 49 },
+      { sprint: 'Sprint 3', points: 47 },
+      { sprint: 'Sprint 2', points: 51 },
+      { sprint: 'Sprint 1', points: 57 },
     ],
   };
+
+  function applyPersonAliases(value) {
+    if (Array.isArray(value)) {
+      value.forEach((item, index) => {
+        if (typeof item === 'string' && PERSON_ALIASES[item]) {
+          value[index] = PERSON_ALIASES[item];
+        } else {
+          applyPersonAliases(item);
+        }
+      });
+      return;
+    }
+    if (!value || typeof value !== 'object') return;
+    Object.keys(value).forEach((key) => {
+      const currentValue = value[key];
+      if (typeof currentValue === 'string' && PERSON_ALIASES[currentValue]) {
+        value[key] = PERSON_ALIASES[currentValue];
+      } else {
+        applyPersonAliases(currentValue);
+      }
+    });
+  }
+
+  applyPersonAliases(data);
+  data.developers.forEach((developer, index) => { developer.initials = `D${index + 1}`; });
+  data.testers.forEach((tester, index) => { tester.initials = `T${index + 1}`; });
+  data.commits.forEach((commit) => {
+    const developer = data.developers.find((member) => member.name === commit.author);
+    const tester = data.testers.find((member) => member.name === commit.author);
+    commit.initials = developer?.initials || tester?.initials || commit.initials;
+  });
 
   function clone(value) {
     return JSON.parse(JSON.stringify(value));
