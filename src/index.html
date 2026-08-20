@@ -40,11 +40,18 @@
         </header>
 
         <section class="global-context-bar" aria-label="Filtres de pilotage">
-          <div class="global-context-title"><span data-app-icon="sliders" aria-hidden="true"></span><div><strong>Filtres de pilotage</strong><small>Epic, sprints et périmètre actifs</small></div></div>
-          <label class="global-epic-filter"><span>Epic</span><select id="global-epic-select" aria-label="Sélectionner l’Epic"></select></label>
-          <div class="global-sprints-filter"><span>Sprints</span><button type="button" id="global-sprints-toggle" aria-haspopup="true" aria-expanded="false"><span class="global-sprints-toggle-icon" data-app-icon="sprint" aria-hidden="true"></span><strong id="global-sprints-label">Sprints sélectionnés</strong><span class="global-sprints-chevron" data-app-icon="chevronDown" aria-hidden="true"></span></button><div class="global-sprints-popover" id="global-sprints-popover" hidden><div><strong>Sprints de l’Epic</strong><small>Décochez ceux à exclure des KPI.</small></div><div id="global-sprints-options"></div><p>Au moins un sprint doit rester sélectionné.</p></div></div>
-          <div class="global-platform-filter"><span>Périmètre</span><div class="platform-segmented-control" role="group" aria-label="Sélectionner le périmètre global"><button type="button" data-global-platform="All"><span data-app-icon="globe"></span>Global</button><button type="button" data-global-platform="Web"><span data-app-icon="web"></span>Web</button><button type="button" data-global-platform="Mobile"><span data-app-icon="mobile"></span>Mobile</button></div></div>
-          <button class="global-context-reset" id="global-context-reset" type="button"><span data-app-icon="reset" aria-hidden="true"></span>Réinitialiser</button>
+          <button class="global-context-summary" id="global-context-toggle" type="button" aria-expanded="false" aria-controls="global-context-panel">
+            <span class="global-context-summary-icon" data-app-icon="sliders" aria-hidden="true"></span>
+            <span class="global-context-summary-copy"><small>Filtres de pilotage</small><strong id="global-context-summary-label">Epic 1 · 3 sprints · Global</strong></span>
+            <span class="global-context-multi-badge" id="global-context-multi-badge">Sélection multiple</span>
+            <span class="global-context-summary-action">Modifier <i data-app-icon="chevronDown" aria-hidden="true"></i></span>
+          </button>
+          <div class="global-context-panel" id="global-context-panel" hidden>
+            <label class="global-epic-filter"><span>Epic</span><select id="global-epic-select" aria-label="Sélectionner l’Epic"></select></label>
+            <div class="global-sprints-filter"><span>Sprints</span><button type="button" id="global-sprints-toggle" aria-haspopup="true" aria-expanded="false"><span class="global-sprints-toggle-icon" data-app-icon="sprint" aria-hidden="true"></span><strong id="global-sprints-label">Sprints sélectionnés</strong><span class="global-sprints-chevron" data-app-icon="chevronDown" aria-hidden="true"></span></button><div class="global-sprints-popover" id="global-sprints-popover" hidden><div><strong>Sprints de l’Epic</strong><small>Décochez ceux à exclure des KPI.</small></div><div id="global-sprints-options"></div><p>Au moins un sprint doit rester sélectionné.</p></div></div>
+            <div class="global-platform-filter"><span>Périmètre</span><div class="platform-segmented-control" role="group" aria-label="Sélectionner le périmètre global"><button type="button" data-global-platform="All"><span data-app-icon="globe"></span>Global</button><button type="button" data-global-platform="Web"><span data-app-icon="web"></span>Web</button><button type="button" data-global-platform="Mobile"><span data-app-icon="mobile"></span>Mobile</button></div></div>
+            <button class="global-context-reset" id="global-context-reset" type="button"><span data-app-icon="reset" aria-hidden="true"></span>Réinitialiser</button>
+          </div>
         </section>
 
         <section class="content" id="page-content" aria-live="polite"></section>

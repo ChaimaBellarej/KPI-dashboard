@@ -108,7 +108,7 @@
       {
         id: 'forecast', iconName: 'clock', tone: forecast.tone === 'danger' ? 'red' : 'orange', label: 'Prévision de livraison', value: forecast.value, unit: '',
         delta: forecast.caption, deltaTone: forecast.tone === 'danger' ? 'bad' : forecast.tone === 'warning' ? 'warning' : '', caption: isCurrentSprint ? `${sprint.daysRemaining} jours restants` : 'Lecture à la clôture', cardTone: `${forecast.cardTone} textual`,
-        status: forecast.caption, statusTone: forecast.tone, explanation: 'Combine l’avancement, le temps restant, le taux de blocage et les anomalies critiques pour qualifier la trajectoire.',
+        status: forecast.value, statusTone: forecast.tone, explanation: 'Combine l’avancement, le temps restant, le taux de blocage et les anomalies critiques pour qualifier la trajectoire.',
         formula: 'Score de risque : complétion + délai restant + blocages + bugs critiques',
         facts: [['Score de risque', `${riskScore} / 8`], ['Jours restants', isCurrentSprint ? sprint.daysRemaining : 'Clôturé'], ['Points restants', `${kpis.remainingStoryPoints} points`]],
         action: riskScore >= 4 ? 'Arbitrer immédiatement les blocages et réduire le périmètre non essentiel.' : riskScore >= 2 ? 'Contrôler quotidiennement la trajectoire et sécuriser les validations.' : 'Conserver le rythme actuel et surveiller les nouveaux risques.',
@@ -116,7 +116,7 @@
       {
         id: 'velocity', iconName: 'velocity', tone: 'green', label: selectedSprints.length > 1 ? 'Vélocité moyenne' : 'Vélocité', value: kpis.velocity, unit: 'points',
         delta: deltaLabel(velocityDelta, ' points'), deltaTone: velocityDelta < 0 ? 'bad' : '', caption: 'capacité de livraison par sprint', cardTone: '',
-        status: velocityDelta >= 0 ? 'Rythme stable ou en hausse' : 'Rythme en baisse', statusTone: velocityDelta >= 0 ? 'positive' : 'warning', explanation: 'Indique le volume moyen de story points livré par sprint sur le périmètre actif.',
+        status: velocityDelta >= 0 ? 'Stable' : 'À surveiller', statusTone: velocityDelta >= 0 ? 'positive' : 'warning', explanation: 'Indique le volume moyen de story points livré par sprint sur le périmètre actif.',
         formula: 'Total des points livrés ÷ nombre de sprints sélectionnés',
         facts: [['Sprints analysés', selectedSprints.length], ['Points livrés', `${kpis.deliveredStoryPoints} points`], ['Période précédente', `${previousKpis.velocity} points`]],
         action: velocityDelta < 0 ? 'Identifier si la baisse vient d’un blocage, d’une surcharge ou d’un périmètre plus complexe.' : 'Utiliser cette tendance pour fiabiliser la prochaine planification.',
@@ -132,7 +132,7 @@
       {
         id: 'quality', iconName: 'bug', tone: 'red', label: 'Qualité', value: kpis.openBugs, unit: kpis.openBugs > 1 ? 'bugs' : 'bug',
         delta: bugDelta === 0 ? 'Stable' : `${bugDelta > 0 ? '+' : ''}${bugDelta} bug${Math.abs(bugDelta) > 1 ? 's' : ''}`, deltaTone: bugDelta > 0 ? 'bad' : '', caption: `${kpis.criticalBugs} critique${kpis.criticalBugs > 1 ? 's' : ''}`, cardTone: kpis.criticalBugs ? 'danger-card' : kpis.openBugs ? 'warning-card' : '',
-        status: kpis.criticalBugs ? 'Qualité à sécuriser' : kpis.openBugs ? 'Anomalies sous contrôle' : 'Aucune anomalie ouverte', statusTone: kpis.criticalBugs ? 'danger' : kpis.openBugs ? 'warning' : 'positive',
+        status: kpis.criticalBugs ? 'Critique' : kpis.openBugs ? 'À surveiller' : 'Stable', statusTone: kpis.criticalBugs ? 'danger' : kpis.openBugs ? 'warning' : 'positive',
         explanation: 'Met en avant les anomalies encore ouvertes et donne la priorité aux défauts critiques.', formula: 'Bugs non clôturés, avec distinction des sévérités critiques',
         facts: [['Bugs ouverts', kpis.openBugs], ['Bugs critiques', kpis.criticalBugs], ['Bugs corrigés', kpis.fixedBugs]],
         action: kpis.criticalBugs ? 'Traiter les anomalies critiques avant toute nouvelle livraison.' : kpis.openBugs ? 'Planifier les corrections selon leur impact métier.' : 'Maintenir les contrôles de non-régression.',
@@ -140,7 +140,7 @@
       {
         id: 'team-load', iconName: 'users', tone: 'purple', label: 'Charge de l’équipe', value: teamLoad.average, unit: '%',
         delta: deltaLabel(teamLoadDelta, ' points de %'), deltaTone: teamLoadDelta > 5 ? 'bad' : '', caption: `${teamLoad.overloaded} personne${teamLoad.overloaded > 1 ? 's' : ''} en surcharge`, cardTone: teamLoad.overloaded ? 'warning-card' : '',
-        status: teamLoad.overloaded ? 'Rééquilibrage nécessaire' : teamLoadStatus.label, statusTone: teamLoad.overloaded ? 'danger' : teamLoadStatus.tone,
+        status: teamLoad.overloaded ? 'Critique' : teamLoadStatus.label, statusTone: teamLoad.overloaded ? 'danger' : teamLoadStatus.tone,
         explanation: 'Synthétise le taux d’occupation moyen des développeurs et testeurs affectés au périmètre sélectionné.', formula: 'Moyenne des charges individuelles : charge planifiée ÷ capacité disponible',
         facts: [['Membres suivis', teamLoad.memberCount], ['En surcharge', teamLoad.overloaded], ['Charge la plus forte', `${teamLoad.mostLoaded.name} · ${teamLoad.mostLoaded.utilization}%`]],
         action: teamLoad.overloaded ? 'Réaffecter une partie du périmètre avant d’ajouter de nouvelles tâches.' : 'La capacité disponible reste compatible avec le périmètre actuel.',
@@ -273,7 +273,7 @@
     }
     if (kpis.openBugs > 0) {
       alerts.push({
-        id: `bug-${priorityBug?.id || sprint.id}`, tone: criticalBug ? 'critical' : 'warning', toneLabel: criticalBug ? 'Critique' : 'Attention', iconName: 'bug',
+        id: `bug-${priorityBug?.id || sprint.id}`, tone: criticalBug ? 'critical' : 'warning', toneLabel: criticalBug ? 'Critique' : 'À surveiller', iconName: 'bug',
         reference: priorityBug?.id || `${kpis.openBugs} bug${kpis.openBugs > 1 ? 's' : ''}`,
         title: priorityBug?.title || `${kpis.openBugs} anomalie${kpis.openBugs > 1 ? 's' : ''} encore ouverte${kpis.openBugs > 1 ? 's' : ''}`,
         owner: priorityBug?.assignee || 'Équipe QA', deadline: criticalBug ? 'Aujourd’hui' : 'Avant clôture', scope: activePlatform === 'All' ? 'Global' : activePlatform,
@@ -285,7 +285,7 @@
     if (isCurrentSprint && pendingReviews.length > 0) {
       const pullRequest = pendingReviews[0];
       alerts.push({
-        id: `review-${pullRequest.id}`, tone: 'info', toneLabel: 'Revue', iconName: 'pullRequest', reference: `Pull request (PR) #${pullRequest.id}`,
+        id: `review-${pullRequest.id}`, tone: 'warning', toneLabel: 'À surveiller', iconName: 'pullRequest', reference: `Pull request (PR) #${pullRequest.id}`,
         title: pullRequest.title, owner: pullRequest.author, deadline: 'Sous 24 h', scope: activePlatform === 'All' ? 'Global' : activePlatform,
         cause: `${pendingReviews.length} pull request${pendingReviews.length > 1 ? 's' : ''} attend${pendingReviews.length > 1 ? 'ent' : ''} encore une validation.`,
         impact: 'Une revue tardive peut décaler la fusion, les tests et la mise à disposition du périmètre.',
@@ -486,6 +486,16 @@
     if (epicSelect) epicSelect.value = activeEpic.id;
     const selectedCount = context.sprintIds.length;
     const allSelected = selectedCount === activeEpic.sprintIds.length;
+    const selectedSprint = sprints.find((sprint) => sprint.id === context.sprintIds[0]);
+    const platformLabel = context.platform === 'All' ? 'Global' : context.platform;
+    const sprintSummary = selectedCount === 1 ? (selectedSprint?.name || '1 sprint') : `${selectedCount} sprints`;
+    const contextSummary = document.getElementById('global-context-summary-label');
+    if (contextSummary) contextSummary.textContent = `${activeEpic.name} · ${sprintSummary} · ${platformLabel}`;
+    const multiBadge = document.getElementById('global-context-multi-badge');
+    if (multiBadge) {
+      multiBadge.hidden = selectedCount <= 1;
+      multiBadge.textContent = `${selectedCount} sprints sélectionnés`;
+    }
     const sprintLabel = document.getElementById('global-sprints-label');
     if (sprintLabel) sprintLabel.textContent = selectedCount === 1 ? context.sprintIds[0] : allSelected ? `Tous · ${selectedCount} sprints` : `${selectedCount} sprints sélectionnés`;
     const currentSprintId = window.FakeDataService.getCurrentSprint().id;
@@ -522,10 +532,23 @@
     });
     const sprintToggle = document.getElementById('global-sprints-toggle');
     const sprintPopover = document.getElementById('global-sprints-popover');
+    const contextToggle = document.getElementById('global-context-toggle');
+    const contextPanel = document.getElementById('global-context-panel');
     const closeSprintPopover = () => {
       sprintPopover.hidden = true;
       sprintToggle.setAttribute('aria-expanded', 'false');
     };
+    const closeContextPanel = () => {
+      contextPanel.hidden = true;
+      contextToggle.setAttribute('aria-expanded', 'false');
+      closeSprintPopover();
+    };
+    contextToggle.addEventListener('click', () => {
+      const willOpen = contextPanel.hidden;
+      contextPanel.hidden = !willOpen;
+      contextToggle.setAttribute('aria-expanded', String(willOpen));
+      if (!willOpen) closeSprintPopover();
+    });
     sprintToggle.addEventListener('click', () => {
       const willOpen = sprintPopover.hidden;
       sprintPopover.hidden = !willOpen;
@@ -533,11 +556,15 @@
     });
     document.addEventListener('click', (event) => {
       if (!event.target.closest('.global-sprints-filter')) closeSprintPopover();
+      if (!event.target.closest('.global-context-bar')) closeContextPanel();
     });
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && !sprintPopover.hidden) {
         closeSprintPopover();
         sprintToggle.focus();
+      } else if (event.key === 'Escape' && !contextPanel.hidden) {
+        closeContextPanel();
+        contextToggle.focus();
       }
     });
     document.querySelectorAll('[data-global-platform]').forEach((button) => {

@@ -185,18 +185,18 @@
 
   function getMemberAttention(member) {
     if (member.loadStatus.key === 'overloaded') {
-      return { tone: 'critical', iconName: 'alert', label: 'Surcharge à arbitrer', detail: `${member.utilization} % de charge pour la capacité disponible.` };
+      return { tone: 'critical', iconName: 'alert', label: 'Critique', detail: `Surcharge : ${member.utilization} % de la capacité disponible.` };
     }
     if (member.blockedTickets > 0) {
-      return { tone: 'warning', iconName: 'lock', label: 'Blocage à lever', detail: `${member.blockedTickets} ticket${member.blockedTickets > 1 ? 's' : ''} bloqué${member.blockedTickets > 1 ? 's' : ''}.` };
+      return { tone: 'warning', iconName: 'lock', label: 'À surveiller', detail: `${member.blockedTickets} ticket${member.blockedTickets > 1 ? 's' : ''} bloqué${member.blockedTickets > 1 ? 's' : ''} à traiter.` };
     }
     if (member.loadStatus.key === 'high') {
-      return { tone: 'warning', iconName: 'activity', label: 'Charge à surveiller', detail: 'La marge disponible est faible pour absorber un nouvel imprévu.' };
+      return { tone: 'warning', iconName: 'activity', label: 'À surveiller', detail: 'La charge laisse peu de marge pour absorber un nouvel imprévu.' };
     }
     if (member.deliveryRate < 80) {
-      return { tone: 'warning', iconName: 'clock', label: 'Livraison à surveiller', detail: `${member.deliveryRate} % du volume planifié a été livré ou exécuté.` };
+      return { tone: 'warning', iconName: 'clock', label: 'À surveiller', detail: `${member.deliveryRate} % du volume planifié a été livré ou exécuté.` };
     }
-    return { tone: 'stable', iconName: 'done', label: 'Aucune attention requise', detail: 'Livraison, charge et qualité sont maîtrisées.' };
+    return { tone: 'stable', iconName: 'done', label: 'Stable', detail: 'Livraison, charge et qualité sont maîtrisées.' };
   }
 
   function createMemberDrawer(member) {
@@ -248,7 +248,7 @@
         </button>`;
     }).join('');
 
-    return `<section class="team-focus-list"><div class="team-focus-list-head"><div><span>Vue unifiée</span><h3>Développeurs et Testeurs / QA</h3></div><p>${members.length} membre${members.length > 1 ? 's' : ''} · ${sprintCount} sprint${sprintCount > 1 ? 's' : ''}</p></div><div class="team-focus-columns" aria-hidden="true"><span>Membre</span><span>Livraison</span><span>Charge</span><span>Qualité</span><span>Attention</span><span></span></div><div class="team-focus-rows">${rows}</div></section>`;
+    return `<section class="team-focus-list"><div class="team-focus-list-head"><div><span>Vue unifiée</span><h3>Développeurs et Testeurs / QA</h3></div><p>${members.length} membre${members.length > 1 ? 's' : ''} · ${sprintCount} sprint${sprintCount > 1 ? 's' : ''}</p></div><div class="team-focus-columns" aria-hidden="true"><span>Membre</span><span>Livraison</span><span>Charge</span><span>Qualité</span><span>Statut</span><span></span></div><div class="team-focus-rows">${rows}</div></section>`;
   }
 
   function hydrateTeamIcons() {
@@ -342,14 +342,16 @@
     const overloadedCount = visibleMembers.filter((member) => member.loadStatus.key === 'overloaded').length;
     const attentionCount = visibleMembers.filter((member) => getMemberAttention(member).tone !== 'stable').length;
     const averageLoad = visibleMembers.length ? Math.round(sum(visibleMembers, 'utilization') / visibleMembers.length) : 0;
+    const averageLoadStatus = getLoadStatus(averageLoad);
+    const averageLoadTone = averageLoadStatus.key === 'overloaded' ? 'critical' : averageLoadStatus.key === 'high' ? 'warning' : '';
     const selectedMember = members.find((member) => member.memberId === state.selectedMemberId);
     const activeFilters = (state.query ? 1 : 0) + (state.role !== 'all' ? 1 : 0) + (state.load !== 'all' ? 1 : 0);
 
     container.innerHTML = `
       <section class="module-page team-capacity-page">
-        <div class="team-page-header"><div><span class="module-kicker">${selectedEpic?.key || 'Epic'} · ${context.platform === 'All' ? 'Global' : context.platform}</span><h2>${scopeTitle}</h2><p>${scopeDescription}</p></div><span class="team-health ${overloadedCount ? 'warning' : ''}"><i></i>${overloadedCount ? `${overloadedCount} surcharge${overloadedCount > 1 ? 's' : ''}` : 'Charge équilibrée'}</span></div>
-        <div class="team-kpi-grid team-summary-grid"><article><span>Membres</span><strong>${visibleMembers.length}</strong><small>${visibleMembers.filter((member) => member.category === 'development').length} développeur${visibleMembers.filter((member) => member.category === 'development').length > 1 ? 's' : ''} · ${visibleMembers.filter((member) => member.category === 'qa').length} QA</small></article><article class="${averageLoad > 100 ? 'warning' : ''}"><span>Charge moyenne</span><strong>${averageLoad} %</strong><small>capacité affectée sur la sélection</small></article><article class="${attentionCount ? 'warning' : ''}"><span>Alertes</span><strong>${attentionCount}</strong><small>membre${attentionCount > 1 ? 's' : ''} à examiner</small></article></div>
-        <div class="team-filter-bar team-search-filters"><label class="ticket-search-field"><span aria-hidden="true">⌕</span><input id="team-search" type="search" placeholder="Rechercher un nom ou un rôle…" autocomplete="off"></label><select data-team-filter="role" aria-label="Filtrer par métier"><option value="all">Tous les métiers</option><option value="development" ${state.role === 'development' ? 'selected' : ''}>Développeurs</option><option value="qa" ${state.role === 'qa' ? 'selected' : ''}>Testeurs / QA</option></select><select data-team-filter="load" aria-label="Filtrer par charge"><option value="all">Toutes les charges</option><option value="overloaded" ${state.load === 'overloaded' ? 'selected' : ''}>Surcharge</option><option value="high" ${state.load === 'high' ? 'selected' : ''}>Charge élevée</option><option value="balanced" ${state.load === 'balanced' ? 'selected' : ''}>Équilibrée</option><option value="available" ${state.load === 'available' ? 'selected' : ''}>Disponible</option></select><select data-team-filter="sort" aria-label="Trier l’équipe"><option value="attention" ${state.sort === 'attention' ? 'selected' : ''}>Attention prioritaire</option><option value="delivery" ${state.sort === 'delivery' ? 'selected' : ''}>Livraison</option><option value="load" ${state.sort === 'load' ? 'selected' : ''}>Charge</option><option value="quality" ${state.sort === 'quality' ? 'selected' : ''}>Qualité</option></select><button type="button" id="reset-team-filters" class="ticket-filter-reset">↺<span>Réinitialiser</span>${activeFilters ? `<i>${activeFilters}</i>` : ''}</button></div>
+        <div class="team-page-header"><div><span class="module-kicker">${selectedEpic?.key || 'Epic'} · ${context.platform === 'All' ? 'Global' : context.platform}</span><h2>${scopeTitle}</h2><p>${scopeDescription}</p></div><span class="team-health ${overloadedCount ? 'critical' : attentionCount ? 'warning' : ''}"><i></i>${overloadedCount ? 'Critique' : attentionCount ? 'À surveiller' : 'Stable'}</span></div>
+        <div class="team-kpi-grid team-summary-grid"><article><span>Membres</span><strong>${visibleMembers.length}</strong><small>${visibleMembers.filter((member) => member.category === 'development').length} développeur${visibleMembers.filter((member) => member.category === 'development').length > 1 ? 's' : ''} · ${visibleMembers.filter((member) => member.category === 'qa').length} QA</small></article><article class="${averageLoadTone}"><span>Charge moyenne</span><strong>${averageLoad} %</strong><small>${averageLoadStatus.label} · capacité affectée</small></article><article class="${overloadedCount ? 'critical' : attentionCount ? 'warning' : ''}"><span>Alertes</span><strong>${attentionCount}</strong><small>membre${attentionCount > 1 ? 's' : ''} à examiner</small></article></div>
+        <div class="team-filter-bar team-search-filters"><label class="ticket-search-field"><span aria-hidden="true">⌕</span><input id="team-search" type="search" placeholder="Rechercher un nom ou un rôle…" autocomplete="off"></label><select data-team-filter="role" aria-label="Filtrer par métier"><option value="all">Tous les métiers</option><option value="development" ${state.role === 'development' ? 'selected' : ''}>Développeurs</option><option value="qa" ${state.role === 'qa' ? 'selected' : ''}>Testeurs / QA</option></select><select data-team-filter="load" aria-label="Filtrer par charge"><option value="all">Toutes les charges</option><option value="overloaded" ${state.load === 'overloaded' ? 'selected' : ''}>Surcharge</option><option value="high" ${state.load === 'high' ? 'selected' : ''}>Charge élevée</option><option value="balanced" ${state.load === 'balanced' ? 'selected' : ''}>Équilibrée</option><option value="available" ${state.load === 'available' ? 'selected' : ''}>Disponible</option></select><select data-team-filter="sort" aria-label="Trier l’équipe"><option value="attention" ${state.sort === 'attention' ? 'selected' : ''}>Statut prioritaire</option><option value="delivery" ${state.sort === 'delivery' ? 'selected' : ''}>Livraison</option><option value="load" ${state.sort === 'load' ? 'selected' : ''}>Charge</option><option value="quality" ${state.sort === 'quality' ? 'selected' : ''}>Qualité</option></select><button type="button" id="reset-team-filters" class="ticket-filter-reset">↺<span>Réinitialiser</span>${activeFilters ? `<i>${activeFilters}</i>` : ''}</button></div>
         ${!visibleMembers.length ? window.ViewStateService.template('noResults', { compact: true, actionLabel: 'Réinitialiser les filtres', actionId: 'empty-reset-team-filters' }) : `
         ${createUnifiedTeamList(visibleMembers, sprintCount)}
         `}

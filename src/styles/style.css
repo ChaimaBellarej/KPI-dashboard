@@ -3225,6 +3225,9 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .team-summary-grid article { position: relative; padding-right: 62px; }
 .team-summary-grid article.warning { border-color: #F1CCAA; background: #FFFCF7; }
 .team-summary-grid article.warning .team-kpi-icon { color: #A5650E; background: #FFF0D6; }
+.team-summary-grid article.critical { border-color: #F0B9B9; background: #FFF7F7; }
+.team-summary-grid article.critical .team-kpi-icon { color: #C43E3E; background: #FFE2E2; }
+.team-summary-grid article.critical strong { color: #C43E3E; }
 
 .team-focus-list {
   margin-top: 18px;
@@ -3344,4 +3347,95 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .team-focus-metric strong { font-size: 14px; }
   .team-focus-metric em { white-space: normal; }
   .team-primary-metrics { grid-template-columns: 1fr; }
+}
+
+/* Filtres de pilotage compacts : résumé permanent et contrôles à la demande. */
+.global-context-bar {
+  position: relative;
+  padding: 7px;
+  display: block;
+  border-radius: 16px;
+}
+.global-context-summary {
+  width: 100%;
+  min-height: 47px;
+  padding: 5px 8px;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 11px;
+  color: var(--text);
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition: background .16s ease;
+}
+.global-context-summary:hover,
+.global-context-summary[aria-expanded="true"] { background: #F7FAF4; }
+.global-context-summary:focus-visible { outline: 3px solid rgba(100, 195, 9, .18); }
+.global-context-summary-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--accent-dark);
+  background: var(--accent-soft);
+}
+.global-context-summary-icon .app-icon { width: 17px; height: 17px; }
+.global-context-summary-copy { min-width: 0; }
+.global-context-summary-copy small,
+.global-context-summary-copy strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.global-context-summary-copy small { margin-bottom: 3px; color: var(--muted); font-size: 8.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.global-context-summary-copy strong { font-size: 12px; }
+.global-context-multi-badge { padding: 5px 8px; border-radius: 8px; color: #456F20; background: #ECF6E4; font-size: 8.5px; font-weight: 750; white-space: nowrap; }
+.global-context-multi-badge[hidden] { display: none; }
+.global-context-summary-action { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 9px; font-weight: 750; white-space: nowrap; }
+.global-context-summary-action i { display: grid; place-items: center; font-style: normal; transition: transform .16s ease; }
+.global-context-summary-action .app-icon { width: 14px; height: 14px; }
+.global-context-summary[aria-expanded="true"] .global-context-summary-action i { transform: rotate(180deg); }
+.global-context-panel {
+  position: absolute;
+  z-index: 45;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  padding: 15px;
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.2fr) auto auto;
+  align-items: end;
+  gap: 12px;
+  border: 1px solid #DCE3D7;
+  border-radius: 16px;
+  background: #FFFFFF;
+  box-shadow: 0 20px 54px rgba(32, 45, 23, .16);
+}
+.global-context-panel[hidden] { display: none; }
+
+/* Trois niveaux de statut communs : Stable, À surveiller, Critique. */
+.team-health.critical { color: #B64040; border-color: #F0B9B9; background: #FFF1F1; }
+.team-health.critical i { background: #EF4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, .12); }
+.analysis-risk-lead > strong.critical { color: #C43E3E; }
+.analysis-platform-head > strong.critical { color: #B64040; background: #FFEDED; }
+
+@media (max-width: 900px) {
+  .global-context-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .global-context-panel .global-platform-filter { grid-column: 1 / -1; }
+  .global-context-panel .global-context-reset { grid-column: 1 / -1; justify-self: end; }
+}
+
+@media (max-width: 700px) {
+  .global-context-bar { padding: 6px; }
+  .global-context-summary { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; }
+  .global-context-summary-icon { width: 34px; height: 34px; }
+  .global-context-multi-badge { grid-column: 2; width: max-content; }
+  .global-context-summary-action { grid-column: 3; grid-row: 1 / span 2; }
+  .global-context-summary-action { font-size: 0; }
+  .global-context-panel { padding: 12px; grid-template-columns: 1fr; }
+  .global-context-panel .global-platform-filter,
+  .global-context-panel .global-context-reset { grid-column: auto; }
+  .global-context-panel .global-context-reset { width: 100%; }
 }

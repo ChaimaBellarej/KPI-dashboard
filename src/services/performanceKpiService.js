@@ -43,24 +43,24 @@
 
   function classifyCompletion(rate) {
     const thresholds = activeThresholds();
-    if (rate < thresholds.completion.riskBelow) return { key: 'risk', label: 'Écart important', tone: 'danger' };
-    if (rate < thresholds.completion.targetAt) return { key: 'watch', label: 'Progression à sécuriser', tone: 'warning' };
-    return { key: 'healthy', label: 'Objectif maîtrisé', tone: 'positive' };
+    if (rate < thresholds.completion.riskBelow) return { key: 'risk', label: 'Critique', tone: 'danger' };
+    if (rate < thresholds.completion.targetAt) return { key: 'watch', label: 'À surveiller', tone: 'warning' };
+    return { key: 'healthy', label: 'Stable', tone: 'positive' };
   }
 
   function classifyBlockage(rate) {
     const thresholds = activeThresholds();
-    if (rate > thresholds.blockage.criticalAbove) return { key: 'critical', label: 'Intervention requise', tone: 'danger' };
-    if (rate > 0) return { key: 'contained', label: 'Blocage contenu', tone: 'warning' };
-    return { key: 'clear', label: 'Aucun blocage', tone: 'positive' };
+    if (rate > thresholds.blockage.criticalAbove) return { key: 'critical', label: 'Critique', tone: 'danger' };
+    if (rate > 0) return { key: 'contained', label: 'À surveiller', tone: 'warning' };
+    return { key: 'clear', label: 'Stable', tone: 'positive' };
   }
 
   function classifyLoad(rate) {
     const thresholds = activeThresholds();
-    if (rate > thresholds.load.overloadedAbove) return { key: 'overloaded', label: 'Surcharge', tone: 'danger' };
-    if (rate >= thresholds.load.highAt) return { key: 'high', label: 'Charge élevée', tone: 'warning' };
-    if (rate >= thresholds.load.balancedAt) return { key: 'balanced', label: 'Équilibrée', tone: 'positive' };
-    return { key: 'available', label: 'Disponible', tone: 'info' };
+    if (rate > thresholds.load.overloadedAbove) return { key: 'overloaded', label: 'Critique', tone: 'danger' };
+    if (rate >= thresholds.load.highAt) return { key: 'high', label: 'À surveiller', tone: 'warning' };
+    if (rate >= thresholds.load.balancedAt) return { key: 'balanced', label: 'Stable', tone: 'positive' };
+    return { key: 'available', label: 'Stable', tone: 'positive' };
   }
 
   function createHistoricalMetric(summary, platform = 'All', fallback = {}) {
@@ -165,10 +165,10 @@
     const totalPenalty = penalties.reduce((total, item) => total + item.value, 0);
     const score = Math.max(0, Math.min(100, 100 - totalPenalty));
     const status = score >= thresholds.health.stableAt
-      ? { key: 'stable', label: 'Faible', healthLabel: 'Santé maîtrisée', tone: 'positive' }
+      ? { key: 'stable', label: 'Stable', healthLabel: 'Stable', tone: 'positive' }
       : score >= thresholds.health.moderateAt
-        ? { key: 'moderate', label: 'Modéré', healthLabel: 'Vigilance requise', tone: 'warning' }
-        : { key: 'high', label: 'Élevé', healthLabel: 'Situation à risque', tone: 'danger' };
+        ? { key: 'moderate', label: 'À surveiller', healthLabel: 'À surveiller', tone: 'warning' }
+        : { key: 'high', label: 'Critique', healthLabel: 'Critique', tone: 'danger' };
     return Object.freeze({ score, totalPenalty, penalties, status });
   }
 
@@ -180,11 +180,11 @@
     riskScore += metric.criticalBugs > 0 ? 2 : 0;
     riskScore += options.isActive && number(options.daysRemaining) <= 3 && metric.remainingStoryPoints > 0 ? 2 : 0;
     if (!options.isActive) {
-      return Object.freeze({ riskScore, value: metric.completionRate >= thresholds.completion.targetAt ? 'Conforme' : 'Partiel', tone: metric.completionRate >= thresholds.completion.targetAt ? 'positive' : 'warning', caption: metric.completionRate >= thresholds.completion.targetAt ? 'Objectif global atteint' : 'Objectif non totalement livré', cardTone: metric.completionRate >= thresholds.completion.targetAt ? 'featured' : 'warning-card' });
+      return Object.freeze({ riskScore, value: metric.completionRate >= thresholds.completion.targetAt ? 'Stable' : 'À surveiller', tone: metric.completionRate >= thresholds.completion.targetAt ? 'positive' : 'warning', caption: metric.completionRate >= thresholds.completion.targetAt ? 'Objectif global atteint' : 'Objectif non totalement livré', cardTone: metric.completionRate >= thresholds.completion.targetAt ? 'featured' : 'warning-card' });
     }
-    if (riskScore >= 4) return Object.freeze({ riskScore, value: 'À risque', tone: 'danger', caption: 'Arbitrage nécessaire', cardTone: 'danger-card' });
-    if (riskScore >= 2) return Object.freeze({ riskScore, value: 'À surveiller', tone: 'warning', caption: 'Trajectoire fragile', cardTone: 'warning-card' });
-    return Object.freeze({ riskScore, value: 'À l’heure', tone: 'positive', caption: 'Trajectoire maîtrisée', cardTone: 'featured' });
+    if (riskScore >= 4) return Object.freeze({ riskScore, value: 'Critique', tone: 'danger', caption: 'Arbitrage nécessaire', cardTone: 'danger-card' });
+    if (riskScore >= 2) return Object.freeze({ riskScore, value: 'À surveiller', tone: 'warning', caption: 'Contrôle renforcé', cardTone: 'warning-card' });
+    return Object.freeze({ riskScore, value: 'Stable', tone: 'positive', caption: 'Rythme conforme', cardTone: 'featured' });
   }
 
   function createDecisionSnapshot(data, currentMetric, previousMetric, options = {}) {
