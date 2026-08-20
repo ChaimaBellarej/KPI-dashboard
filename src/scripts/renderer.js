@@ -115,7 +115,7 @@
       },
       {
         id: 'velocity', iconName: 'velocity', tone: 'green', label: selectedSprints.length > 1 ? 'Vélocité moyenne' : 'Vélocité', value: kpis.velocity, unit: 'pts',
-        delta: deltaLabel(velocityDelta), deltaTone: velocityDelta < 0 ? 'bad' : '', caption: 'capacité de livraison par sprint', cardTone: velocityDelta >= 0 ? 'featured' : '',
+        delta: deltaLabel(velocityDelta), deltaTone: velocityDelta < 0 ? 'bad' : '', caption: 'capacité de livraison par sprint', cardTone: '',
         status: velocityDelta >= 0 ? 'Rythme stable ou en hausse' : 'Rythme en baisse', statusTone: velocityDelta >= 0 ? 'positive' : 'warning', explanation: 'Indique le volume moyen de story points livré par sprint sur le périmètre actif.',
         formula: 'Total des points livrés ÷ nombre de sprints sélectionnés',
         facts: [['Sprints analysés', selectedSprints.length], ['Points livrés', `${kpis.deliveredStoryPoints} pts`], ['Période précédente', `${previousKpis.velocity} pts`]],

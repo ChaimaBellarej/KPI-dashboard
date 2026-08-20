@@ -3127,3 +3127,39 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .workforce-kpi-icon .app-icon,
   .analysis-kpi-icon .app-icon { width: 19px; height: 19px; }
 }
+
+/* Gabarit commun des bandeaux principaux, aligné sur le résumé du Dashboard. */
+.team-page-header,
+.analysis-page-header,
+.settings-page-header {
+  min-height: 132px;
+  padding: 20px 22px;
+  border: 1px solid #DCE8D2;
+  border-radius: 19px;
+  background: linear-gradient(120deg, #FFFFFF 25%, #F8FCF4 100%);
+  box-shadow: 0 10px 30px rgba(45, 61, 31, .05);
+}
+.team-page-header h2,
+.analysis-page-header h2,
+.settings-page-header h2 {
+  margin-bottom: 6px;
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -.4px;
+}
+.team-page-header p,
+.analysis-page-header p,
+.settings-page-header p {
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+@media (max-width: 700px) {
+  .team-page-header,
+  .analysis-page-header,
+  .settings-page-header {
+    min-height: auto;
+    padding: 17px;
+    border-radius: 17px;
+  }
+}
