@@ -35,7 +35,19 @@
           <div class="topbar-actions">
             <label class="search-box" hidden><span class="search-icon" data-app-icon="search" aria-hidden="true"></span><span class="sr-only">Rechercher</span><input id="dashboard-search" type="search" placeholder="Rechercher un ticket…" autocomplete="off"><kbd>Ctrl K</kbd></label>
             <button class="refresh-button" id="refresh-button" type="button"><span class="refresh-icon" data-app-icon="refresh" aria-hidden="true"></span><span class="refresh-label">Actualiser</span></button>
-            <div class="user-area"><div class="avatar" aria-hidden="true">AM</div><div><strong>Alex Martin</strong><span>Administrateur</span></div><span class="chevron" data-app-icon="chevronDown" aria-hidden="true"></span></div>
+            <div class="user-area">
+              <button class="user-menu-toggle" id="user-menu-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu">
+                <span class="avatar" aria-hidden="true">AM</span>
+                <span class="user-menu-copy"><strong>Alex Martin</strong><span>Administrateur</span></span>
+                <span class="chevron" data-app-icon="chevronDown" aria-hidden="true"></span>
+              </button>
+              <section class="user-menu" id="user-menu" role="menu" aria-label="Compte administrateur" hidden>
+                <div class="user-menu-profile"><span class="avatar" aria-hidden="true">AM</span><div><strong>Alex Martin</strong><span>Administrateur</span></div></div>
+                <button type="button" role="menuitem" id="user-settings"><span data-app-icon="settings" aria-hidden="true"></span><span>Paramètres</span></button>
+                <div class="user-menu-divider" aria-hidden="true"></div>
+                <button class="user-logout" type="button" role="menuitem" id="user-logout"><span data-app-icon="logout" aria-hidden="true"></span><span>Déconnexion</span></button>
+              </section>
+            </div>
           </div>
         </header>
 
@@ -56,6 +68,16 @@
 
         <section class="content" id="page-content" aria-live="polite"></section>
       </main>
+    </div>
+
+    <div class="session-overlay" id="session-overlay" role="dialog" aria-modal="true" aria-labelledby="session-title" hidden>
+      <section class="session-card">
+        <div class="brand-mark" aria-hidden="true"><span>C</span><i>&amp;</i><span>D</span></div>
+        <span>Com&amp;Dev KPI</span>
+        <h2 id="session-title">Session fermée</h2>
+        <p>Vous êtes déconnecté de l’espace de pilotage.</p>
+        <button type="button" id="session-reconnect">Se reconnecter</button>
+      </section>
     </div>
 
     <script src="scripts/iconService.js"></script>

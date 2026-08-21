@@ -41,6 +41,7 @@
     arrowRight: '<path d="M5 12h14M14 7l5 5-5 5"></path>',
     arrowLeft: '<path d="M19 12H5M10 7l-5 5 5 5"></path>',
     reset: '<path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.7"></path><path d="M4 4v4.7h4.7"></path>',
+    logout: '<path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"></path><path d="M14 8l4 4-4 4M8 12h10"></path>',
     sparkles: '<path d="m12 3 1.2 3.8L17 8l-3.8 1.2L12 13l-1.2-3.8L7 8l3.8-1.2zM5 15l.8 2.2L8 18l-2.2.8L5 21l-.8-2.2L2 18l2.2-.8zM19 14l.7 1.8 1.8.7-1.8.7L19 19l-.7-1.8-1.8-.7 1.8-.7z"></path>',
   });
 

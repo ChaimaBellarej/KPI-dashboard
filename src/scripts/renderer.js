@@ -594,11 +594,85 @@
     });
   }
 
+  function initializeUserMenu() {
+    const toggle = document.getElementById('user-menu-toggle');
+    const menu = document.getElementById('user-menu');
+    const settingsButton = document.getElementById('user-settings');
+    const logoutButton = document.getElementById('user-logout');
+    const sessionOverlay = document.getElementById('session-overlay');
+    const reconnectButton = document.getElementById('session-reconnect');
+    const appShell = document.querySelector('.app-shell');
+    const topbar = toggle?.closest('.topbar');
+    if (!toggle || !menu || !logoutButton || !sessionOverlay || !reconnectButton || !appShell) return;
+
+    const closeMenu = (restoreFocus = false) => {
+      menu.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false');
+      topbar?.classList.remove('user-menu-open');
+      if (restoreFocus) toggle.focus();
+    };
+
+    const openMenu = () => {
+      menu.hidden = false;
+      toggle.setAttribute('aria-expanded', 'true');
+      topbar?.classList.add('user-menu-open');
+      menu.querySelector('[role="menuitem"]')?.focus();
+    };
+
+    toggle.addEventListener('click', () => {
+      if (menu.hidden) openMenu();
+      else closeMenu();
+    });
+
+    settingsButton?.addEventListener('click', () => {
+      closeMenu();
+      window.AppNavigation.navigate('settings', 'Paramètres');
+    });
+
+    logoutButton.addEventListener('click', () => {
+      closeMenu();
+      appShell.inert = true;
+      sessionOverlay.hidden = false;
+      reconnectButton.focus();
+    });
+
+    reconnectButton.addEventListener('click', () => {
+      sessionOverlay.hidden = true;
+      appShell.inert = false;
+      toggle.focus();
+    });
+
+    document.addEventListener('click', (event) => {
+      if (!menu.hidden && !event.target.closest('.user-area')) closeMenu();
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !menu.hidden) closeMenu(true);
+    });
+  }
+
+  function initializeTopbarScrollEffect() {
+    const content = document.getElementById('page-content');
+    const topbar = document.querySelector('.topbar');
+    const contextBar = document.querySelector('.global-context-bar');
+    if (!content || !topbar || !contextBar) return;
+
+    const updateTopbar = () => {
+      const isScrolled = content.scrollTop > 12;
+      topbar.classList.toggle('is-scrolled', isScrolled);
+      contextBar.classList.toggle('is-scrolled', isScrolled);
+    };
+    content.addEventListener('scroll', updateTopbar, { passive: true });
+    updateTopbar();
+  }
+
   window.DashboardRenderer = Object.freeze({ renderHome });
 
   document.addEventListener('DOMContentLoaded', () => {
     window.AppNavigation.initialize();
     bindEvents();
+    initializeUserMenu();
+    initializeTopbarScrollEffect();
     initializeGlobalContext();
     loadAppInfo();
     renderHome();
