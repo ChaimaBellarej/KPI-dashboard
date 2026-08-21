@@ -158,6 +158,7 @@
 
   function getFilteredMembers(members) {
     const query = state.query.trim().toLowerCase();
+    const thresholds = window.PerformanceKpiService.getThresholds();
     return members.filter((member) => {
       const text = `${member.name} ${member.role} ${member.categoryLabel} ${member.teamPlatforms.join(' ')}`.toLowerCase();
       return (!query || text.includes(query))
@@ -169,8 +170,8 @@
         (member.loadStatus.key === 'overloaded' ? 1000 : 0)
         + (member.blockedTickets * 100)
         + (member.loadStatus.key === 'high' ? 50 : 0)
-        + Math.max(0, 80 - member.deliveryRate)
-        + Math.max(0, 90 - member.qualityRate)
+        + Math.max(0, thresholds.completion.targetAt - member.deliveryRate)
+        + Math.max(0, thresholds.quality.targetAt - member.qualityRate)
       );
       const sortValues = {
         attention: [attentionScore(first), attentionScore(second)],
@@ -184,6 +185,8 @@
   }
 
   function getMemberAttention(member) {
+    const thresholds = window.PerformanceKpiService.getThresholds();
+    const qualityStatus = window.PerformanceKpiService.classifyQuality(member.qualityRate);
     if (member.loadStatus.key === 'overloaded') {
       return { tone: 'critical', iconName: 'alert', label: 'Critique', detail: `Surcharge : ${member.utilization} % de la capacité disponible.` };
     }
@@ -193,7 +196,13 @@
     if (member.loadStatus.key === 'high') {
       return { tone: 'warning', iconName: 'activity', label: 'À surveiller', detail: 'La charge laisse peu de marge pour absorber un nouvel imprévu.' };
     }
-    if (member.deliveryRate < 80) {
+    if (qualityStatus.key === 'critical') {
+      return { tone: 'critical', iconName: 'quality', label: 'Critique', detail: `Qualité à ${member.qualityRate} %, sous le seuil de ${thresholds.quality.riskBelow} %.` };
+    }
+    if (qualityStatus.key === 'watch') {
+      return { tone: 'warning', iconName: 'quality', label: 'À surveiller', detail: `Qualité à ${member.qualityRate} %, sous l’objectif de ${thresholds.quality.targetAt} %.` };
+    }
+    if (member.deliveryRate < thresholds.completion.targetAt) {
       return { tone: 'warning', iconName: 'clock', label: 'À surveiller', detail: `${member.deliveryRate} % du volume planifié a été livré ou exécuté.` };
     }
     return { tone: 'stable', iconName: 'done', label: 'Stable', detail: 'Livraison, charge et qualité sont maîtrisées.' };

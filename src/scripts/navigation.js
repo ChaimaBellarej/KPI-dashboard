@@ -811,6 +811,10 @@
               <label class="settings-threshold-field" for="threshold-completion-risk"><span class="settings-field-icon blue">${icon('percentage')}</span><span class="settings-field-copy"><strong>Complétion minimale</strong><small>En dessous de cette valeur, le sprint passe en risque.</small></span><span class="settings-number-control"><input id="threshold-completion-risk" name="completionRisk" type="number" min="1" max="99" step="1" value="${thresholds.completion.riskBelow}" required><i>%</i></span></label>
               <label class="settings-threshold-field" for="threshold-completion-target"><span class="settings-field-icon green">${icon('target')}</span><span class="settings-field-copy"><strong>Objectif de complétion</strong><small>À partir de cette valeur, l’objectif est considéré comme maîtrisé.</small></span><span class="settings-number-control"><input id="threshold-completion-target" name="completionTarget" type="number" min="1" max="100" step="1" value="${thresholds.completion.targetAt}" required><i>%</i></span></label>
               <label class="settings-threshold-field" for="threshold-blockage"><span class="settings-field-icon orange">${icon('blocked')}</span><span class="settings-field-copy"><strong>Blocage critique</strong><small>Au-dessus de cette proportion de tickets, une intervention est requise.</small></span><span class="settings-number-control"><input id="threshold-blockage" name="blockageCritical" type="number" min="0" max="100" step="1" value="${thresholds.blockage.criticalAbove}" required><i>%</i></span></label>
+              <label class="settings-threshold-field" for="threshold-reliability-critical"><span class="settings-field-icon orange">${icon('alert')}</span><span class="settings-field-copy"><strong>Fiabilité critique</strong><small>En dessous de cette valeur, la livraison devient critique.</small></span><span class="settings-number-control"><input id="threshold-reliability-critical" name="reliabilityCritical" type="number" min="0" max="99" step="1" value="${thresholds.reliability.criticalBelow}" required><i>%</i></span></label>
+              <label class="settings-threshold-field" for="threshold-reliability-target"><span class="settings-field-icon green">${icon('target')}</span><span class="settings-field-copy"><strong>Objectif de fiabilité</strong><small>À partir de cette valeur, la livraison est considérée stable.</small></span><span class="settings-number-control"><input id="threshold-reliability-target" name="reliabilityTarget" type="number" min="1" max="100" step="1" value="${thresholds.reliability.stableAt}" required><i>%</i></span></label>
+              <label class="settings-threshold-field" for="threshold-quality-risk"><span class="settings-field-icon red">${icon('bug')}</span><span class="settings-field-copy"><strong>Qualité critique</strong><small>En dessous de cette valeur, la qualité nécessite une intervention.</small></span><span class="settings-number-control"><input id="threshold-quality-risk" name="qualityRisk" type="number" min="0" max="99" step="1" value="${thresholds.quality.riskBelow}" required><i>%</i></span></label>
+              <label class="settings-threshold-field" for="threshold-quality-target"><span class="settings-field-icon green">${icon('quality')}</span><span class="settings-field-copy"><strong>Objectif de qualité</strong><small>Part minimale du périmètre attendue sans bug ouvert.</small></span><span class="settings-number-control"><input id="threshold-quality-target" name="qualityTarget" type="number" min="1" max="100" step="1" value="${thresholds.quality.targetAt}" required><i>%</i></span></label>
               <label class="settings-threshold-field" for="threshold-overload"><span class="settings-field-icon red">${icon('users')}</span><span class="settings-field-copy"><strong>Seuil de surcharge</strong><small>Une charge supérieure à cette capacité signale une surcharge.</small></span><span class="settings-number-control"><input id="threshold-overload" name="loadOverload" type="number" min="50" max="200" step="1" value="${thresholds.load.overloadedAbove}" required><i>%</i></span></label>
             </div>
             <p class="settings-form-error" id="settings-form-error" role="alert" hidden></p>
@@ -819,7 +823,7 @@
 
           <aside class="settings-threshold-summary">
             <span>Lecture actuelle</span><h3>Règles actives</h3>
-            <div class="settings-rule-list"><div><i class="danger"></i><span>Risque de complétion</span><strong>&lt; ${thresholds.completion.riskBelow}%</strong></div><div><i class="success"></i><span>Objectif maîtrisé</span><strong>≥ ${thresholds.completion.targetAt}%</strong></div><div><i class="warning"></i><span>Blocage critique</span><strong>&gt; ${thresholds.blockage.criticalAbove}%</strong></div><div><i class="danger"></i><span>Surcharge</span><strong>&gt; ${thresholds.load.overloadedAbove}%</strong></div></div>
+            <div class="settings-rule-list"><div><i class="danger"></i><span>Risque de complétion</span><strong>&lt; ${thresholds.completion.riskBelow}%</strong></div><div><i class="success"></i><span>Objectif de complétion</span><strong>≥ ${thresholds.completion.targetAt}%</strong></div><div><i class="warning"></i><span>Blocage critique</span><strong>&gt; ${thresholds.blockage.criticalAbove}%</strong></div><div><i class="danger"></i><span>Fiabilité critique</span><strong>&lt; ${thresholds.reliability.criticalBelow}%</strong></div><div><i class="success"></i><span>Fiabilité stable</span><strong>≥ ${thresholds.reliability.stableAt}%</strong></div><div><i class="danger"></i><span>Qualité critique</span><strong>&lt; ${thresholds.quality.riskBelow}%</strong></div><div><i class="success"></i><span>Objectif de qualité</span><strong>≥ ${thresholds.quality.targetAt}%</strong></div><div><i class="danger"></i><span>Surcharge</span><strong>&gt; ${thresholds.load.overloadedAbove}%</strong></div></div>
             <div class="settings-summary-note">${icon('info')}<p>Ces préférences restent sur cet appareil. Elles pourront être centralisées lorsque la base de données sera connectée.</p></div>
           </aside>
         </div>
@@ -842,6 +846,10 @@
       const completionRisk = readNumber('completionRisk');
       const completionTarget = readNumber('completionTarget');
       const blockageCritical = readNumber('blockageCritical');
+      const reliabilityCritical = readNumber('reliabilityCritical');
+      const reliabilityTarget = readNumber('reliabilityTarget');
+      const qualityRisk = readNumber('qualityRisk');
+      const qualityTarget = readNumber('qualityTarget');
       const loadOverload = readNumber('loadOverload');
       if (!form.checkValidity()) {
         errorElement.textContent = 'Vérifiez les valeurs : elles doivent rester dans les limites indiquées.';
@@ -855,10 +863,24 @@
         document.getElementById('threshold-completion-target').focus();
         return;
       }
+      if (reliabilityTarget <= reliabilityCritical) {
+        errorElement.textContent = 'L’objectif de fiabilité doit être supérieur au seuil critique.';
+        errorElement.hidden = false;
+        document.getElementById('threshold-reliability-target').focus();
+        return;
+      }
+      if (qualityTarget <= qualityRisk) {
+        errorElement.textContent = 'L’objectif de qualité doit être supérieur au seuil critique.';
+        errorElement.hidden = false;
+        document.getElementById('threshold-quality-target').focus();
+        return;
+      }
       errorElement.hidden = true;
       window.KpiThresholdService.update({
         completion: { riskBelow: completionRisk, targetAt: completionTarget },
         blockage: { criticalAbove: blockageCritical },
+        reliability: { criticalBelow: reliabilityCritical, stableAt: reliabilityTarget },
+        quality: { riskBelow: qualityRisk, targetAt: qualityTarget },
         load: { overloadedAbove: loadOverload },
       });
       showStatus('Seuils enregistrés et indicateurs recalculés.');

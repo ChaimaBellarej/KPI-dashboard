@@ -78,13 +78,14 @@
   }
 
   function createKpiCards(metrics) {
+    const thresholds = window.PerformanceKpiService.getThresholds();
     const firstVelocity = metrics.sprints[0]?.deliveredPoints || 0;
     const lastVelocity = metrics.sprints.at(-1)?.deliveredPoints || 0;
     const velocityDelta = lastVelocity - firstVelocity;
     const cards = [
       ['velocity', 'green', 'Vélocité moyenne', `${metrics.averageVelocity} points`, `${velocityDelta >= 0 ? '+' : ''}${velocityDelta} points`, velocityDelta >= 0 ? 'positive' : 'negative', `sur ${metrics.sprints.length} sprints`],
       ['sparkles', 'blue', 'Prévision prochain sprint', `${metrics.forecast} points`, 'Projection', 'info', 'selon la tendance récente'],
-      ['percentage', 'green', 'Complétion moyenne', `${metrics.averageCompletion} %`, metrics.averageCompletion >= 80 ? 'Stable' : 'À surveiller', metrics.averageCompletion >= 80 ? 'positive' : 'warning', 'points livrés / planifiés'],
+      ['percentage', 'green', 'Complétion moyenne', `${metrics.averageCompletion} %`, metrics.averageCompletion >= thresholds.completion.targetAt ? 'Stable' : 'À surveiller', metrics.averageCompletion >= thresholds.completion.targetAt ? 'positive' : 'warning', 'points livrés / planifiés'],
       ['done', 'purple', 'Résolution des bugs', `${metrics.resolutionRate} %`, metrics.resolutionRate >= 90 ? 'Bon niveau' : 'En retrait', metrics.resolutionRate >= 90 ? 'positive' : 'warning', 'bugs résolus / bugs créés'],
       ['pullRequest', 'blue', 'Première revue d’une pull request (PR)', `${metrics.averageReview} h`, metrics.averageReview <= 8 ? 'Objectif atteint' : 'À réduire', metrics.averageReview <= 8 ? 'positive' : 'warning', 'délai moyen de revue'],
       ['users', 'orange', 'Charge développement', `${metrics.capacityRate} %`, metrics.overloadedMembers.length ? 'Critique' : 'Stable', metrics.overloadedMembers.length ? 'danger' : 'positive', 'capacité actuellement assignée'],
@@ -223,11 +224,32 @@
     const scopedMetric = platformKpis[context.platform] || platformKpis.All;
     const health = window.PerformanceKpiService.calculateHealth(scopedMetric);
     const healthScore = health.score;
-    const riskLabel = health.status.label;
-    const riskTone = health.status.tone === 'danger' ? 'critical' : health.status.tone === 'warning' ? 'warning' : 'stable';
-    const metrics = { platformKpis, health, healthScore };
+    const forecast = window.PerformanceKpiService.calculateDeliveryForecast(scopedMetric, {
+      isActive: selectedSprints.some((sprint) => sprint.id === data.currentSprint.id),
+      daysRemaining: data.currentSprint.daysRemaining,
+    });
+    const reliabilityRate = window.PerformanceKpiService.calculateDeliveryReliability(scopedMetric);
+    const qualityRate = window.PerformanceKpiService.calculateQuality(scopedMetric.openBugs, scopedMetric.totalTickets);
+    const riskLabel = forecast.value;
+    const riskTone = forecast.tone === 'danger' ? 'critical' : forecast.tone === 'warning' ? 'warning' : 'stable';
+    const metrics = { platformKpis, health, healthScore, forecast, reliabilityRate, qualityRate };
 
-    document.getElementById('page-content').innerHTML = `<section class="module-page analysis-page page-enter"><header class="analysis-page-header"><div><span class="module-kicker">${epic.key} · ${context.platform === 'All' ? 'Global' : context.platform}</span><h2>Analyse consolidée</h2><p>${selectedSprints.length} sprints sélectionnés pour l’Epic ${epic.name}.</p></div></header><div class="analysis-risk-summary"><article class="analysis-risk-lead"><span>Risque consolidé de l’Epic</span><strong class="${riskTone}">${riskLabel}</strong><p>Score de santé : ${healthScore}/100, calculé sur la complétion, les blocages et les bugs critiques.</p></article><div class="analysis-risk-facts aggregate"><button type="button" disabled><span>${icon('storyPoints')}</span><small>Points livrés</small><strong>${scopedMetric.deliveredStoryPoints}</strong><em>sur ${scopedMetric.plannedStoryPoints}</em></button><button type="button" disabled><span>${icon('percentage')}</span><small>Complétion</small><strong>${scopedMetric.completionRate}%</strong><em>périmètre consolidé</em></button><button type="button" disabled><span>${icon('blocked')}</span><small>Tickets bloqués</small><strong>${scopedMetric.ticketsBlocked}</strong><em>total agrégé</em></button><button type="button" disabled><span>${icon('bug')}</span><small>Bugs ouverts</small><strong>${scopedMetric.openBugs}</strong><em>total agrégé</em></button></div></div>${createPlatformInsights(metrics, context.platform)}${createImpactUrgencyMatrix(data, context, true)}<div class="analysis-action-grid analysis-action-grid-simple"><article class="analysis-panel analysis-recommendations-panel"><div class="analysis-panel-heading"><div><span>Lecture consolidée</span><h3>Interprétation</h3><p>Les données individuelles restent disponibles pour un sprint unique.</p></div></div><div class="analysis-recommendations"><article class="analysis-recommendation info"><span>${icon('info')}</span><div><strong>${selectedSprints.length} sprints inclus dans le calcul</strong><p>Décochez des sprints dans les filtres de pilotage pour mesurer immédiatement leur influence sur les résultats.</p></div></article></div></article></div></section>`;
+    document.getElementById('page-content').innerHTML = `
+      <section class="module-page analysis-page page-enter">
+        <header class="analysis-page-header"><div><span class="module-kicker">${epic.key} · ${context.platform === 'All' ? 'Global' : context.platform}</span><h2>Analyse consolidée</h2><p>${selectedSprints.length} sprints sélectionnés pour l’Epic ${epic.name}.</p></div></header>
+        <div class="analysis-risk-summary">
+          <article class="analysis-risk-lead"><span>Risque consolidé de l’Epic</span><strong class="${riskTone}">${riskLabel}</strong><p>Score de risque : ${forecast.riskScore}/8, calculé avec les mêmes règles que le Dashboard.</p></article>
+          <div class="analysis-risk-facts aggregate">
+            <button type="button" disabled><span>${icon('percentage')}</span><small>Complétion</small><strong>${scopedMetric.completionRate}%</strong><em>livré / planifié</em></button>
+            <button type="button" disabled><span>${icon('target')}</span><small>Fiabilité</small><strong>${reliabilityRate}%</strong><em>score consolidé</em></button>
+            <button type="button" disabled><span>${icon('quality')}</span><small>Qualité</small><strong>${qualityRate}%</strong><em>sans bug ouvert</em></button>
+            <button type="button" disabled><span>${icon('blocked')}</span><small>Blocage</small><strong>${window.PerformanceKpiService.calculateBlockage(scopedMetric.ticketsBlocked, scopedMetric.totalTickets)}%</strong><em>${scopedMetric.ticketsBlocked} ticket${scopedMetric.ticketsBlocked > 1 ? 's' : ''}</em></button>
+          </div>
+        </div>
+        ${createPlatformInsights(metrics, context.platform)}
+        ${createImpactUrgencyMatrix(data, context, true)}
+        <div class="analysis-action-grid analysis-action-grid-simple"><article class="analysis-panel analysis-recommendations-panel"><div class="analysis-panel-heading"><div><span>Lecture consolidée</span><h3>Interprétation</h3><p>Les données individuelles restent disponibles pour un sprint unique.</p></div></div><div class="analysis-recommendations"><article class="analysis-recommendation info"><span>${icon('info')}</span><div><strong>${selectedSprints.length} sprints inclus dans le calcul</strong><p>Décochez des sprints dans les filtres de pilotage pour mesurer immédiatement leur influence sur les résultats.</p></div></article></div></article></div>
+      </section>`;
   }
 
   function getSprintMetric(sprint, platform, data) {
@@ -248,11 +270,17 @@
 
   function createSprintVariations(selectedSprint, previousSprint, scopedMetric, previousMetric) {
     const previousLabel = previousSprint?.id || 'aucun sprint antérieur';
+    const reliability = window.PerformanceKpiService.calculateDeliveryReliability(scopedMetric);
+    const previousReliability = previousMetric ? window.PerformanceKpiService.calculateDeliveryReliability(previousMetric) : null;
+    const quality = window.PerformanceKpiService.calculateQuality(scopedMetric.openBugs, scopedMetric.totalTickets);
+    const previousQuality = previousMetric ? window.PerformanceKpiService.calculateQuality(previousMetric.openBugs, previousMetric.totalTickets) : null;
+    const blockageRate = window.PerformanceKpiService.calculateBlockage(scopedMetric.ticketsBlocked, scopedMetric.totalTickets);
+    const previousBlockageRate = previousMetric ? window.PerformanceKpiService.calculateBlockage(previousMetric.ticketsBlocked, previousMetric.totalTickets) : null;
     const variations = [
       ['percentage', 'Complétion', `${scopedMetric.completionRate} %`, createVariationValue(scopedMetric.completionRate, previousMetric?.completionRate, ' points de %')],
-      ['storyPoints', 'Points livrés', `${scopedMetric.deliveredStoryPoints} points`, createVariationValue(scopedMetric.deliveredStoryPoints, previousMetric?.deliveredStoryPoints, ' points')],
-      ['bug', 'Bugs ouverts', scopedMetric.openBugs, createVariationValue(scopedMetric.openBugs, previousMetric?.openBugs, '', true)],
-      ['blocked', 'Tickets bloqués', scopedMetric.ticketsBlocked, createVariationValue(scopedMetric.ticketsBlocked, previousMetric?.ticketsBlocked, '', true)],
+      ['target', 'Fiabilité', `${reliability} %`, createVariationValue(reliability, previousReliability, ' points de %')],
+      ['quality', 'Qualité', `${quality} %`, createVariationValue(quality, previousQuality, ' points de %')],
+      ['blocked', 'Blocage', `${blockageRate} %`, createVariationValue(blockageRate, previousBlockageRate, ' points de %', true)],
     ];
 
     return `<section class="analysis-variations-section"><div class="analysis-section-title"><div><span>Évolution</span><h3>Par rapport au sprint précédent</h3></div><p>${selectedSprint.id} comparé à ${previousLabel}, sur le même périmètre.</p></div><div class="analysis-variations-grid">${variations.map(([iconName, label, value, variation]) => `<article><span class="analysis-variation-icon">${icon(iconName)}</span><div><small>${label}</small><strong>${value}</strong></div>${variation}</article>`).join('')}</div></section>`;
@@ -260,12 +288,8 @@
 
   function createRiskExplanation(metrics, scopedMetric) {
     if (!state.riskExplanationOpen) return '';
-    const thresholds = window.PerformanceKpiService.getThresholds();
-    const health = metrics.health || window.PerformanceKpiService.calculateHealth(scopedMetric, {
-      overloadedMembers: metrics.overloadedMembers.length,
-      failedChecks: metrics.failedChecks.length,
-    });
-    return `<div class="analysis-risk-explanation" id="analysis-risk-explanation"><div class="analysis-risk-formula"><span>Score initial</span><strong>100</strong><i>−</i><span>Pénalités</span><strong>${health.totalPenalty}</strong><i>=</i><span>Score de santé</span><strong>${health.score}</strong></div><div class="analysis-risk-breakdown">${health.penalties.map((item) => `<span><small>${item.label}</small><strong>${item.count} × ${item.weight}</strong><em>−${item.value}</em></span>`).join('')}</div><p>Le risque est <b>faible</b> à partir de ${thresholds.health.stableAt}, <b>modéré</b> entre ${thresholds.health.moderateAt} et ${thresholds.health.stableAt - 1}, et <b>élevé</b> sous ${thresholds.health.moderateAt}. Le score est borné entre 0 et 100.</p></div>`;
+    const forecast = metrics.forecast || window.PerformanceKpiService.calculateDeliveryForecast(scopedMetric, { isActive: false });
+    return `<div class="analysis-risk-explanation" id="analysis-risk-explanation"><div class="analysis-risk-formula"><span>Facteurs cumulés</span><strong>${forecast.factors.reduce((total, factor) => total + factor.score, 0)}</strong><i>=</i><span>Score de risque</span><strong>${forecast.riskScore} / 8</strong></div><div class="analysis-risk-breakdown">${forecast.factors.map((factor) => `<span><small>${factor.label}</small><strong>${factor.score} point${factor.score > 1 ? 's' : ''}</strong><em>+${factor.score}</em></span>`).join('')}</div><p>Le risque est <b>Stable</b> sous 2 points, <b>À surveiller</b> entre 2 et 3 points, et <b>Critique</b> à partir de 4 points. Cette règle est identique à celle du Dashboard.</p></div>`;
   }
 
   function getAlertItems(alertType, data, metrics, isHistorical) {
@@ -368,9 +392,11 @@
     ].filter((card) => activePlatform === 'All' || card.label === activePlatform);
 
     return `<section class="analysis-platform-section"><div class="analysis-section-title"><div><span>${activePlatform === 'All' ? 'Comparaison' : 'Périmètre actif'}</span><h3>${activePlatform === 'All' ? 'Web / Mobile' : activePlatform}</h3></div><p>Les écarts utiles pour décider où agir en priorité.</p></div><div class="analysis-platform-grid">${cards.map((card) => {
-      const status = card.metrics.criticalBugs ? 'critical' : card.metrics.ticketsBlocked ? 'warning' : 'stable';
-      const statusLabel = status === 'critical' ? 'Critique' : status === 'warning' ? 'À surveiller' : 'Stable';
-      return `<article class="analysis-platform-card ${card.key}"><div class="analysis-platform-head"><span>${icon(card.icon)}</span><div><small>Périmètre</small><h4>${card.label}</h4></div><strong class="${status}">${statusLabel}</strong></div><div class="analysis-platform-score"><strong>${card.metrics.completionRate}%</strong><progress max="100" value="${card.metrics.completionRate}">${card.metrics.completionRate}%</progress><span>${card.metrics.deliveredStoryPoints}/${card.metrics.plannedStoryPoints} points</span></div><ul>${card.alerts.map((alert) => `<li>${alert}</li>`).join('')}</ul></article>`;
+      const reliability = window.PerformanceKpiService.calculateDeliveryReliability(card.metrics);
+      const quality = window.PerformanceKpiService.calculateQuality(card.metrics.openBugs, card.metrics.totalTickets);
+      const reliabilityStatus = window.PerformanceKpiService.classifyHealthScore(reliability);
+      const status = reliabilityStatus.tone === 'danger' ? 'critical' : reliabilityStatus.tone === 'warning' ? 'warning' : 'stable';
+      return `<article class="analysis-platform-card ${card.key}"><div class="analysis-platform-head"><span>${icon(card.icon)}</span><div><small>Périmètre</small><h4>${card.label}</h4></div><strong class="${status}">${reliabilityStatus.label}</strong></div><div class="analysis-platform-score"><strong>${card.metrics.completionRate}%</strong><progress max="100" value="${card.metrics.completionRate}">${card.metrics.completionRate}%</progress><span>Fiabilité ${reliability}% · Qualité ${quality}%</span></div><ul>${card.alerts.map((alert) => `<li>${alert}</li>`).join('')}</ul></article>`;
     }).join('')}</div></section>`;
   }
 
@@ -488,10 +514,14 @@
       failedChecks: metrics.failedChecks.length,
     });
     metrics.healthScore = metrics.health.score;
+    metrics.forecast = window.PerformanceKpiService.calculateDeliveryForecast(scopedMetric, {
+      isActive: !isHistorical,
+      daysRemaining: !isHistorical ? data.currentSprint.daysRemaining : 0,
+    });
     const previousMetric = previousSprint ? getSprintMetric(previousSprint, context.platform, data) : null;
     const riskCount = metrics.criticalBugs.length + metrics.blockedTickets.length + metrics.overloadedMembers.length + metrics.failedChecks.length;
-    const riskLabel = metrics.health.status.label;
-    const riskTone = metrics.health.status.tone === 'danger' ? 'critical' : metrics.health.status.tone === 'warning' ? 'warning' : 'stable';
+    const riskLabel = metrics.forecast.value;
+    const riskTone = metrics.forecast.tone === 'danger' ? 'critical' : metrics.forecast.tone === 'warning' ? 'warning' : 'stable';
 
     document.getElementById('page-content').innerHTML = `
       <section class="module-page analysis-page page-enter">

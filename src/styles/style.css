@@ -1239,11 +1239,13 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .dashboard-kpi-facts > div:first-child { border-left: 0; }
 .dashboard-kpi-facts span { font-size: 8.5px; }
 .dashboard-kpi-facts strong { font-size: 11px; line-height: 1.35; }
-.dashboard-kpi-method, .dashboard-kpi-action { margin-top: 18px; padding: 15px; display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: start; gap: 11px; border: 1px solid var(--border); border-radius: 14px; background: #FAFBF9; }
-.dashboard-kpi-method > span, .dashboard-kpi-action > span { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; color: #54713A; background: #EEF5E8; }
-.dashboard-kpi-method .app-icon, .dashboard-kpi-action .app-icon { width: 16px; height: 16px; }
-.dashboard-kpi-method strong, .dashboard-kpi-action strong { display: block; margin-bottom: 5px; font-size: 10.5px; }
-.dashboard-kpi-method p, .dashboard-kpi-action p { margin: 0; color: var(--muted); font-size: 10.5px; line-height: 1.55; }
+.dashboard-kpi-cause, .dashboard-kpi-method, .dashboard-kpi-action { margin-top: 18px; padding: 15px; display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: start; gap: 11px; border: 1px solid var(--border); border-radius: 14px; background: #FAFBF9; }
+.dashboard-kpi-cause > span, .dashboard-kpi-method > span, .dashboard-kpi-action > span { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; color: #54713A; background: #EEF5E8; }
+.dashboard-kpi-cause .app-icon, .dashboard-kpi-method .app-icon, .dashboard-kpi-action .app-icon { width: 16px; height: 16px; }
+.dashboard-kpi-cause strong, .dashboard-kpi-method strong, .dashboard-kpi-action strong { display: block; margin-bottom: 5px; font-size: 10.5px; }
+.dashboard-kpi-cause p, .dashboard-kpi-method p, .dashboard-kpi-action p { margin: 0; color: var(--muted); font-size: 10.5px; line-height: 1.55; }
+.dashboard-kpi-cause { border-color: #F0E2C7; background: #FFFBF4; }
+.dashboard-kpi-cause > span { color: #A66B13; background: #FFF1D8; }
 .dashboard-kpi-action { border-color: #DCEACF; background: #F7FBF3; }
 .dashboard-kpi-action > span { color: var(--accent-dark); background: var(--accent-soft); }
 
@@ -3656,8 +3658,10 @@ body { font-size: var(--ui-font-body); }
 .dashboard-kpi-explanation,
 .dashboard-kpi-facts span,
 .dashboard-kpi-facts strong,
+.dashboard-kpi-cause strong,
 .dashboard-kpi-method strong,
 .dashboard-kpi-action strong,
+.dashboard-kpi-cause p,
 .dashboard-kpi-method p,
 .dashboard-kpi-action p,
 .dashboard-alert-heading small,

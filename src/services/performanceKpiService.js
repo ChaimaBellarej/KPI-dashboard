@@ -6,6 +6,8 @@
     blockage: Object.freeze({ criticalAbove: 8 }),
     load: Object.freeze({ overloadedAbove: 100, highAt: 90, balancedAt: 60 }),
     health: Object.freeze({ stableAt: 85, moderateAt: 70 }),
+    reliability: Object.freeze({ stableAt: 85, criticalBelow: 70 }),
+    quality: Object.freeze({ targetAt: 95, riskBelow: 85 }),
   });
 
   const number = (value) => Number(value || 0);
@@ -26,6 +28,8 @@
       blockage: { ...thresholds.blockage },
       load: { ...thresholds.load },
       health: { ...thresholds.health },
+      reliability: { ...thresholds.reliability },
+      quality: { ...thresholds.quality },
     };
   }
 
@@ -35,6 +39,17 @@
 
   function calculateBlockage(blocked, totalTickets) {
     return percentage(blocked, totalTickets);
+  }
+
+  function calculateQuality(openBugs, totalTickets) {
+    return Math.max(0, 100 - percentage(openBugs, totalTickets));
+  }
+
+  function calculateDeliveryReliability(metric) {
+    const completionRate = number(metric?.completionRate);
+    const blockageRate = calculateBlockage(metric?.ticketsBlocked, metric?.totalTickets);
+    const qualityRate = calculateQuality(metric?.openBugs, metric?.totalTickets);
+    return Math.round((completionRate * 0.5) + ((100 - blockageRate) * 0.3) + (qualityRate * 0.2));
   }
 
   function calculateUtilization(assigned, capacity) {
@@ -61,6 +76,20 @@
     if (rate >= thresholds.load.highAt) return { key: 'high', label: 'À surveiller', tone: 'warning' };
     if (rate >= thresholds.load.balancedAt) return { key: 'balanced', label: 'Stable', tone: 'positive' };
     return { key: 'available', label: 'Stable', tone: 'positive' };
+  }
+
+  function classifyHealthScore(rate) {
+    const thresholds = activeThresholds();
+    if (rate < thresholds.reliability.criticalBelow) return { key: 'critical', label: 'Critique', tone: 'danger' };
+    if (rate < thresholds.reliability.stableAt) return { key: 'watch', label: 'À surveiller', tone: 'warning' };
+    return { key: 'stable', label: 'Stable', tone: 'positive' };
+  }
+
+  function classifyQuality(rate) {
+    const thresholds = activeThresholds();
+    if (rate < thresholds.quality.riskBelow) return { key: 'critical', label: 'Critique', tone: 'danger' };
+    if (rate < thresholds.quality.targetAt) return { key: 'watch', label: 'À surveiller', tone: 'warning' };
+    return { key: 'stable', label: 'Stable', tone: 'positive' };
   }
 
   function createHistoricalMetric(summary, platform = 'All', fallback = {}) {
@@ -175,16 +204,21 @@
   function calculateDeliveryForecast(metric, options = {}) {
     const thresholds = activeThresholds();
     const blockageRate = calculateBlockage(metric.ticketsBlocked, metric.totalTickets);
-    let riskScore = classifyCompletion(metric.completionRate).key === 'risk' ? 2 : metric.completionRate < thresholds.completion.targetAt ? 1 : 0;
-    riskScore += classifyBlockage(blockageRate).key === 'critical' ? 2 : blockageRate > 0 ? 1 : 0;
-    riskScore += metric.criticalBugs > 0 ? 2 : 0;
-    riskScore += options.isActive && number(options.daysRemaining) <= 3 && metric.remainingStoryPoints > 0 ? 2 : 0;
+    const completionStatus = classifyCompletion(metric.completionRate);
+    const blockageStatus = classifyBlockage(blockageRate);
+    const factors = Object.freeze([
+      Object.freeze({ key: 'completion', label: 'Complétion', score: completionStatus.key === 'risk' ? 2 : metric.completionRate < thresholds.completion.targetAt ? 1 : 0 }),
+      Object.freeze({ key: 'blockage', label: 'Blocages', score: blockageStatus.key === 'critical' ? 2 : blockageRate > 0 ? 1 : 0 }),
+      Object.freeze({ key: 'quality', label: 'Bugs critiques', score: metric.criticalBugs > 0 ? 2 : 0 }),
+      Object.freeze({ key: 'deadline', label: 'Échéance proche', score: options.isActive && number(options.daysRemaining) <= 3 && metric.remainingStoryPoints > 0 ? 2 : 0 }),
+    ]);
+    const riskScore = factors.reduce((total, factor) => total + factor.score, 0);
     if (!options.isActive) {
-      return Object.freeze({ riskScore, value: metric.completionRate >= thresholds.completion.targetAt ? 'Stable' : 'À surveiller', tone: metric.completionRate >= thresholds.completion.targetAt ? 'positive' : 'warning', caption: metric.completionRate >= thresholds.completion.targetAt ? 'Objectif global atteint' : 'Objectif non totalement livré', cardTone: metric.completionRate >= thresholds.completion.targetAt ? 'featured' : 'warning-card' });
+      return Object.freeze({ riskScore, factors, value: metric.completionRate >= thresholds.completion.targetAt ? 'Stable' : 'À surveiller', tone: metric.completionRate >= thresholds.completion.targetAt ? 'positive' : 'warning', caption: metric.completionRate >= thresholds.completion.targetAt ? 'Objectif global atteint' : 'Objectif non totalement livré', cardTone: metric.completionRate >= thresholds.completion.targetAt ? 'featured' : 'warning-card' });
     }
-    if (riskScore >= 4) return Object.freeze({ riskScore, value: 'Critique', tone: 'danger', caption: 'Arbitrage nécessaire', cardTone: 'danger-card' });
-    if (riskScore >= 2) return Object.freeze({ riskScore, value: 'À surveiller', tone: 'warning', caption: 'Contrôle renforcé', cardTone: 'warning-card' });
-    return Object.freeze({ riskScore, value: 'Stable', tone: 'positive', caption: 'Rythme conforme', cardTone: 'featured' });
+    if (riskScore >= 4) return Object.freeze({ riskScore, factors, value: 'Critique', tone: 'danger', caption: 'Arbitrage nécessaire', cardTone: 'danger-card' });
+    if (riskScore >= 2) return Object.freeze({ riskScore, factors, value: 'À surveiller', tone: 'warning', caption: 'Contrôle renforcé', cardTone: 'warning-card' });
+    return Object.freeze({ riskScore, factors, value: 'Stable', tone: 'positive', caption: 'Rythme conforme', cardTone: 'featured' });
   }
 
   function createDecisionSnapshot(data, currentMetric, previousMetric, options = {}) {
@@ -193,6 +227,10 @@
     const teamLoad = getTeamLoadSummary(data, options.sprintIds || [], options.platform || 'All');
     const previousTeamLoad = getTeamLoadSummary(data, options.previousSprintIds || [], options.platform || 'All');
     const hasPreviousPeriod = Boolean(options.previousSprintIds?.length);
+    const qualityRate = calculateQuality(currentMetric.openBugs, currentMetric.totalTickets);
+    const previousQualityRate = calculateQuality(previousMetric.openBugs, previousMetric.totalTickets);
+    const reliabilityRate = calculateDeliveryReliability(currentMetric);
+    const previousReliabilityRate = calculateDeliveryReliability(previousMetric);
     return Object.freeze({
       completionDelta: currentMetric.completionRate - previousMetric.completionRate,
       velocityDelta: currentMetric.velocity - previousMetric.velocity,
@@ -200,11 +238,19 @@
       previousBlockageRate,
       blockageDelta: blockageRate - previousBlockageRate,
       bugDelta: currentMetric.openBugs - previousMetric.openBugs,
+      qualityRate,
+      previousQualityRate,
+      qualityDelta: qualityRate - previousQualityRate,
+      reliabilityRate,
+      previousReliabilityRate,
+      reliabilityDelta: reliabilityRate - previousReliabilityRate,
       teamLoad,
       previousTeamLoad,
       teamLoadDelta: teamLoad.average - (hasPreviousPeriod ? previousTeamLoad.average : teamLoad.average),
       completionStatus: classifyCompletion(currentMetric.completionRate),
       blockageStatus: classifyBlockage(blockageRate),
+      qualityStatus: classifyQuality(qualityRate),
+      reliabilityStatus: classifyHealthScore(reliabilityRate),
       teamLoadStatus: classifyLoad(teamLoad.average),
       forecast: calculateDeliveryForecast(currentMetric, { isActive: options.isActive, daysRemaining: options.daysRemaining }),
     });
@@ -214,11 +260,15 @@
     getThresholds,
     calculateCompletion,
     calculateBlockage,
+    calculateQuality,
+    calculateDeliveryReliability,
     calculateUtilization,
     calculatePerformanceScore,
     classifyCompletion,
     classifyBlockage,
     classifyLoad,
+    classifyHealthScore,
+    classifyQuality,
     createHistoricalMetric,
     getSprintPlatformMetrics,
     aggregateMetrics,

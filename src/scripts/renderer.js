@@ -92,58 +92,85 @@
       isActive: isCurrentSprint,
       daysRemaining: sprint.daysRemaining,
     });
-    const { completionDelta, velocityDelta, blockageRate, previousBlockageRate, blockageDelta, bugDelta, teamLoad, teamLoadDelta, completionStatus, blockageStatus, teamLoadStatus, forecast } = snapshot;
+    const {
+      completionDelta, velocityDelta, blockageRate, previousBlockageRate, blockageDelta,
+      qualityRate, previousQualityRate, qualityDelta, reliabilityRate, previousReliabilityRate,
+      reliabilityDelta, completionStatus, blockageStatus, qualityStatus, reliabilityStatus, forecast,
+    } = snapshot;
+    const thresholds = window.PerformanceKpiService.getThresholds();
     const riskScore = forecast.riskScore;
+    const previousForecast = window.PerformanceKpiService.calculateDeliveryForecast(previousKpis, { isActive: false });
+    const riskDelta = riskScore - previousForecast.riskScore;
+    const velocityTarget = previousKpis.velocity || Math.round(kpis.plannedStoryPoints / Math.max(selectedSprints.length, 1));
+    const velocityGap = kpis.velocity - velocityTarget;
+    const completionGap = kpis.completionRate - thresholds.completion.targetAt;
+    const reliabilityGap = reliabilityRate - thresholds.reliability.stableAt;
+    const blockageGap = blockageRate - thresholds.blockage.criticalAbove;
+    const qualityTarget = thresholds.quality.targetAt;
+    const qualityGap = qualityRate - qualityTarget;
     const deltaLabel = (value, suffix = '') => value === 0 ? 'Stable' : formatSigned(value, suffix);
+    const objectiveGap = (value, suffix = ' pts') => `${value > 0 ? '+' : ''}${value}${suffix}`;
+    const reliabilityDriver = [
+      ['complétion', kpis.completionRate],
+      ['fluidité', 100 - blockageRate],
+      ['qualité', qualityRate],
+    ].sort((first, second) => first[1] - second[1])[0];
 
     return [
       {
-        id: 'completion', iconName: 'percentage', tone: 'blue', label: 'Taux de complétion', value: kpis.completionRate, unit: '%',
-        delta: deltaLabel(completionDelta, ' points de %'), deltaTone: completionDelta < 0 ? 'bad' : '', caption: `${kpis.deliveredStoryPoints} / ${kpis.plannedStoryPoints} points livrés`, cardTone: completionStatus.key === 'healthy' ? 'featured' : '',
-        status: completionStatus.label, statusTone: completionStatus.tone,
-        explanation: 'Mesure la part du périmètre planifié réellement livrée sur les sprints et la plateforme sélectionnés.', formula: 'Story points livrés ÷ story points planifiés × 100',
-        facts: [['Planifiés', `${kpis.plannedStoryPoints} points`], ['Livrés', `${kpis.deliveredStoryPoints} points`], ['Restants', `${kpis.remainingStoryPoints} points`]],
-        action: completionStatus.key !== 'healthy' ? 'Prioriser les éléments les plus proches de Done et limiter l’ajout de nouveau périmètre.' : 'Maintenir le périmètre actuel et préparer la clôture.',
-      },
-      {
-        id: 'forecast', iconName: 'clock', tone: forecast.tone === 'danger' ? 'red' : 'orange', label: 'Prévision de livraison', value: forecast.value, unit: '',
-        delta: forecast.caption, deltaTone: forecast.tone === 'danger' ? 'bad' : forecast.tone === 'warning' ? 'warning' : '', caption: isCurrentSprint ? `${sprint.daysRemaining} jours restants` : 'Lecture à la clôture', cardTone: `${forecast.cardTone} textual`,
-        status: forecast.value, statusTone: forecast.tone, explanation: 'Combine l’avancement, le temps restant, le taux de blocage et les anomalies critiques pour qualifier la trajectoire.',
-        formula: 'Score de risque : complétion + délai restant + blocages + bugs critiques',
-        facts: [['Score de risque', `${riskScore} / 8`], ['Jours restants', isCurrentSprint ? sprint.daysRemaining : 'Clôturé'], ['Points restants', `${kpis.remainingStoryPoints} points`]],
-        action: riskScore >= 4 ? 'Arbitrer immédiatement les blocages et réduire le périmètre non essentiel.' : riskScore >= 2 ? 'Contrôler quotidiennement la trajectoire et sécuriser les validations.' : 'Conserver le rythme actuel et surveiller les nouveaux risques.',
-      },
-      {
         id: 'velocity', iconName: 'velocity', tone: 'green', label: selectedSprints.length > 1 ? 'Vélocité moyenne' : 'Vélocité', value: kpis.velocity, unit: 'points',
-        delta: deltaLabel(velocityDelta, ' points'), deltaTone: velocityDelta < 0 ? 'bad' : '', caption: 'capacité de livraison par sprint', cardTone: '',
-        status: velocityDelta >= 0 ? 'Stable' : 'À surveiller', statusTone: velocityDelta >= 0 ? 'positive' : 'warning', explanation: 'Indique le volume moyen de story points livré par sprint sur le périmètre actif.',
+        delta: `${deltaLabel(velocityDelta, ' pts')} vs période`, deltaTone: velocityDelta < 0 ? 'bad' : '', caption: `Objectif ${velocityTarget} pts · Écart ${objectiveGap(velocityGap, ' pts')}`, cardTone: '',
+        status: velocityDelta >= 0 ? 'Stable' : 'À surveiller', statusTone: velocityDelta >= 0 ? 'positive' : 'warning', explanation: 'Indique le volume moyen de story points réellement livré par sprint sur le périmètre actif.',
         formula: 'Total des points livrés ÷ nombre de sprints sélectionnés',
-        facts: [['Sprints analysés', selectedSprints.length], ['Points livrés', `${kpis.deliveredStoryPoints} points`], ['Période précédente', `${previousKpis.velocity} points`]],
+        facts: [['Sprints analysés', selectedSprints.length], ['Points livrés', `${kpis.deliveredStoryPoints} points`], ['Objectif', `${velocityTarget} points`], ['Période précédente', `${previousKpis.velocity} points`]],
+        cause: kpis.ticketsBlocked ? `${kpis.ticketsBlocked} ticket${kpis.ticketsBlocked > 1 ? 's sont bloqués' : ' est bloqué'} et limite la capacité de livraison.` : velocityDelta < 0 ? 'La capacité livrée est inférieure à la période précédente.' : 'Le rythme de livraison progresse par rapport à la période précédente.',
         action: velocityDelta < 0 ? 'Identifier si la baisse vient d’un blocage, d’une surcharge ou d’un périmètre plus complexe.' : 'Utiliser cette tendance pour fiabiliser la prochaine planification.',
       },
       {
+        id: 'completion', iconName: 'percentage', tone: 'blue', label: 'Taux de complétion', value: kpis.completionRate, unit: '%',
+        delta: `${deltaLabel(completionDelta, ' pts')} vs période`, deltaTone: completionDelta < 0 ? 'bad' : '', caption: `Objectif ≥ ${thresholds.completion.targetAt}% · Écart ${objectiveGap(completionGap)}`, cardTone: completionStatus.key === 'healthy' ? 'featured' : '',
+        status: completionStatus.label, statusTone: completionStatus.tone,
+        explanation: 'Mesure la part du périmètre planifié réellement livrée sur les sprints et la plateforme sélectionnés.', formula: 'Story points livrés ÷ story points planifiés × 100',
+        facts: [['Planifiés', `${kpis.plannedStoryPoints} points`], ['Livrés', `${kpis.deliveredStoryPoints} points`], ['Restants', `${kpis.remainingStoryPoints} points`], ['Objectif', `${thresholds.completion.targetAt} %`]],
+        cause: `${kpis.remainingStoryPoints} points restent à livrer sur le périmètre sélectionné.`,
+        action: completionStatus.key !== 'healthy' ? 'Prioriser les éléments les plus proches de Done et limiter l’ajout de nouveau périmètre.' : 'Maintenir le périmètre actuel et préparer la clôture.',
+      },
+      {
+        id: 'reliability', iconName: 'target', tone: 'purple', label: 'Fiabilité de livraison', value: reliabilityRate, unit: '%',
+        delta: `${deltaLabel(reliabilityDelta, ' pts')} vs période`, deltaTone: reliabilityDelta < 0 ? 'bad' : '', caption: `Objectif ≥ ${thresholds.reliability.stableAt}% · Écart ${objectiveGap(reliabilityGap)}`, cardTone: reliabilityStatus.key === 'stable' ? 'featured' : reliabilityStatus.key === 'critical' ? 'danger-card' : 'warning-card',
+        status: reliabilityStatus.label, statusTone: reliabilityStatus.tone,
+        explanation: 'Évalue la capacité à livrer de façon prévisible en combinant engagement tenu, fluidité du flux et qualité.',
+        formula: '50 % complétion + 30 % fluidité sans blocage + 20 % qualité',
+        facts: [['Fiabilité', `${reliabilityRate} %`], ['Complétion', `${kpis.completionRate} %`], ['Fluidité', `${100 - blockageRate} %`], ['Qualité', `${qualityRate} %`], ['Période précédente', `${previousReliabilityRate} %`]],
+        cause: `Le facteur le plus faible est la ${reliabilityDriver[0]} à ${reliabilityDriver[1]} %.`,
+        action: reliabilityStatus.key !== 'stable' ? `Améliorer prioritairement la ${reliabilityDriver[0]} avant d’augmenter le périmètre.` : 'Conserver ce niveau de stabilité et sécuriser les engagements du prochain sprint.',
+      },
+      {
         id: 'blockage', iconName: 'blocked', tone: 'orange', label: 'Taux de blocage', value: blockageRate, unit: '%',
-        delta: deltaLabel(blockageDelta, ' points de %'), deltaTone: blockageDelta > 0 ? 'bad' : '', caption: `${kpis.ticketsBlocked} sur ${kpis.totalTickets} tickets`, cardTone: blockageStatus.key === 'critical' ? 'danger-card' : blockageRate ? 'warning-card' : '',
+        delta: `${deltaLabel(blockageDelta, ' pts')} vs période`, deltaTone: blockageDelta > 0 ? 'bad' : '', caption: `Objectif ≤ ${thresholds.blockage.criticalAbove}% · Écart ${objectiveGap(blockageGap)}`, cardTone: blockageStatus.key === 'critical' ? 'danger-card' : blockageRate ? 'warning-card' : '',
         status: blockageStatus.label, statusTone: blockageStatus.tone,
         explanation: 'Représente la proportion du flux actuellement immobilisée par une dépendance ou une décision non résolue.', formula: 'Tickets bloqués ÷ tickets totaux × 100',
-        facts: [['Tickets bloqués', kpis.ticketsBlocked], ['Tickets totaux', kpis.totalTickets], ['Période précédente', `${previousBlockageRate} %`]],
+        facts: [['Tickets bloqués', kpis.ticketsBlocked], ['Tickets totaux', kpis.totalTickets], ['Objectif maximal', `${thresholds.blockage.criticalAbove} %`], ['Période précédente', `${previousBlockageRate} %`]],
+        cause: kpis.ticketsBlocked ? `${kpis.ticketsBlocked} ticket${kpis.ticketsBlocked > 1 ? 's immobilisent' : ' immobilise'} actuellement le flux.` : 'Aucun ticket n’est bloqué sur le périmètre actif.',
         action: kpis.ticketsBlocked ? 'Attribuer un responsable et une date de résolution à chaque blocage.' : 'Aucune action immédiate ; continuer à surveiller les dépendances.',
       },
       {
-        id: 'quality', iconName: 'bug', tone: 'red', label: 'Qualité', value: kpis.openBugs, unit: kpis.openBugs > 1 ? 'bugs' : 'bug',
-        delta: bugDelta === 0 ? 'Stable' : `${bugDelta > 0 ? '+' : ''}${bugDelta} bug${Math.abs(bugDelta) > 1 ? 's' : ''}`, deltaTone: bugDelta > 0 ? 'bad' : '', caption: `${kpis.criticalBugs} critique${kpis.criticalBugs > 1 ? 's' : ''}`, cardTone: kpis.criticalBugs ? 'danger-card' : kpis.openBugs ? 'warning-card' : '',
-        status: kpis.criticalBugs ? 'Critique' : kpis.openBugs ? 'À surveiller' : 'Stable', statusTone: kpis.criticalBugs ? 'danger' : kpis.openBugs ? 'warning' : 'positive',
-        explanation: 'Met en avant les anomalies encore ouvertes et donne la priorité aux défauts critiques.', formula: 'Bugs non clôturés, avec distinction des sévérités critiques',
-        facts: [['Bugs ouverts', kpis.openBugs], ['Bugs critiques', kpis.criticalBugs], ['Bugs corrigés', kpis.fixedBugs]],
+        id: 'quality', iconName: 'quality', tone: 'red', label: 'Qualité du sprint', value: qualityRate, unit: '%',
+        delta: `${deltaLabel(qualityDelta, ' pts')} vs période`, deltaTone: qualityDelta < 0 ? 'bad' : '', caption: `Objectif ≥ ${qualityTarget}% · Écart ${objectiveGap(qualityGap)}`, cardTone: qualityStatus.key === 'critical' ? 'danger-card' : qualityStatus.key === 'watch' ? 'warning-card' : '',
+        status: qualityStatus.label, statusTone: qualityStatus.tone,
+        explanation: 'Mesure la part du périmètre sans anomalie encore ouverte afin de comparer la qualité entre périodes.', formula: '100 − (bugs ouverts ÷ tickets totaux × 100)',
+        facts: [['Taux de qualité', `${qualityRate} %`], ['Bugs ouverts', kpis.openBugs], ['Bugs critiques', kpis.criticalBugs], ['Bugs corrigés', kpis.fixedBugs], ['Période précédente', `${previousQualityRate} %`]],
+        cause: kpis.criticalBugs ? `${kpis.criticalBugs} anomalie critique dégrade directement la qualité du sprint.` : kpis.openBugs ? `${kpis.openBugs} bug${kpis.openBugs > 1 ? 's restent ouverts' : ' reste ouvert'}.` : 'Aucune anomalie ouverte ne dégrade le périmètre.',
         action: kpis.criticalBugs ? 'Traiter les anomalies critiques avant toute nouvelle livraison.' : kpis.openBugs ? 'Planifier les corrections selon leur impact métier.' : 'Maintenir les contrôles de non-régression.',
       },
       {
-        id: 'team-load', iconName: 'users', tone: 'purple', label: 'Charge de l’équipe', value: teamLoad.average, unit: '%',
-        delta: deltaLabel(teamLoadDelta, ' points de %'), deltaTone: teamLoadDelta > 5 ? 'bad' : '', caption: `${teamLoad.overloaded} personne${teamLoad.overloaded > 1 ? 's' : ''} en surcharge`, cardTone: teamLoad.overloaded ? 'warning-card' : '',
-        status: teamLoad.overloaded ? 'Critique' : teamLoadStatus.label, statusTone: teamLoad.overloaded ? 'danger' : teamLoadStatus.tone,
-        explanation: 'Synthétise le taux d’occupation moyen des développeurs et testeurs affectés au périmètre sélectionné.', formula: 'Moyenne des charges individuelles : charge planifiée ÷ capacité disponible',
-        facts: [['Membres suivis', teamLoad.memberCount], ['En surcharge', teamLoad.overloaded], ['Charge la plus forte', `${teamLoad.mostLoaded.name} · ${teamLoad.mostLoaded.utilization}%`]],
-        action: teamLoad.overloaded ? 'Réaffecter une partie du périmètre avant d’ajouter de nouvelles tâches.' : 'La capacité disponible reste compatible avec le périmètre actuel.',
+        id: 'risk', iconName: 'clock', tone: forecast.tone === 'danger' ? 'red' : 'orange', label: 'Risque global', value: forecast.value, unit: '',
+        delta: `${deltaLabel(riskDelta, ' pts')} vs période`, deltaTone: riskDelta > 0 ? 'bad' : '', caption: `Objectif Stable · Score ${riskScore} / 8`, cardTone: `${forecast.cardTone} textual`,
+        status: forecast.value, statusTone: forecast.tone, explanation: 'Combine l’avancement, le temps restant, les blocages et les anomalies critiques pour qualifier la trajectoire.',
+        formula: 'Score de risque : complétion + délai restant + blocages + bugs critiques',
+        facts: [['Score de risque', `${riskScore} / 8`], ['Jours restants', isCurrentSprint ? sprint.daysRemaining : 'Clôturé'], ['Points restants', `${kpis.remainingStoryPoints} points`], ['Période précédente', `${previousForecast.riskScore} / 8`]],
+        cause: kpis.criticalBugs ? 'La présence d’un bug critique augmente fortement le risque.' : kpis.ticketsBlocked ? 'Les tickets bloqués constituent le principal facteur de risque.' : completionStatus.key !== 'healthy' ? 'La complétion reste sous l’objectif configuré.' : 'Aucun signal majeur ne dégrade actuellement la trajectoire.',
+        action: riskScore >= 4 ? 'Arbitrer immédiatement les blocages et réduire le périmètre non essentiel.' : riskScore >= 2 ? 'Contrôler quotidiennement la trajectoire et sécuriser les validations.' : 'Conserver le rythme actuel et surveiller les nouveaux risques.',
       },
     ];
   }
@@ -159,7 +186,7 @@
   function createKpiDetailDrawer(card) {
     if (!card) return '';
     const facts = card.facts.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join('');
-    return `<div class="ticket-drawer-backdrop dashboard-kpi-backdrop" id="dashboard-kpi-backdrop"><aside class="ticket-drawer dashboard-kpi-drawer" role="dialog" aria-modal="true" aria-labelledby="dashboard-kpi-title"><div class="ticket-drawer-header"><div><span class="kpi-icon ${card.tone}">${icon(card.iconName)}</span><strong>Lecture de l’indicateur</strong></div><button type="button" id="close-dashboard-kpi" aria-label="Fermer le détail">${icon('close')}</button></div><div class="ticket-drawer-content"><div class="dashboard-kpi-drawer-value"><span id="dashboard-kpi-title">${card.label}</span><strong>${card.value}${card.unit ? `<small> ${card.unit}</small>` : ''}</strong><i class="${card.statusTone}">${card.status}</i></div><p class="dashboard-kpi-explanation">${card.explanation}</p><div class="ticket-detail-grid dashboard-kpi-facts">${facts}</div><section class="dashboard-kpi-method"><span>${icon('info')}</span><div><strong>Méthode de calcul</strong><p>${card.formula}</p></div></section><section class="dashboard-kpi-action"><span>${icon('target')}</span><div><strong>Décision recommandée</strong><p>${card.action}</p></div></section></div></aside></div>`;
+    return `<div class="ticket-drawer-backdrop dashboard-kpi-backdrop" id="dashboard-kpi-backdrop"><aside class="ticket-drawer dashboard-kpi-drawer" role="dialog" aria-modal="true" aria-labelledby="dashboard-kpi-title"><div class="ticket-drawer-header"><div><span class="kpi-icon ${card.tone}">${icon(card.iconName)}</span><strong>Lecture de l’indicateur</strong></div><button type="button" id="close-dashboard-kpi" aria-label="Fermer le détail">${icon('close')}</button></div><div class="ticket-drawer-content"><div class="dashboard-kpi-drawer-value"><span id="dashboard-kpi-title">${card.label}</span><strong>${card.value}${card.unit ? `<small> ${card.unit}</small>` : ''}</strong><i class="${card.statusTone}">${card.status}</i></div><p class="dashboard-kpi-explanation">${card.explanation}</p><div class="ticket-detail-grid dashboard-kpi-facts">${facts}</div><section class="dashboard-kpi-cause"><span>${icon('lightbulb')}</span><div><strong>Cause principale</strong><p>${card.cause}</p></div></section><section class="dashboard-kpi-method"><span>${icon('info')}</span><div><strong>Méthode de calcul</strong><p>${card.formula}</p></div></section><section class="dashboard-kpi-action"><span>${icon('target')}</span><div><strong>Décision recommandée</strong><p>${card.action}</p></div></section></div></aside></div>`;
   }
 
   function createDashboardBurndown(sprint, kpis, activePlatform) {
@@ -395,7 +422,7 @@
     const activeKpi = decisionKpis.find((card) => card.id === activeDashboardKpiId);
     const dashboardAlerts = createDashboardAlerts(data, kpis, sprint, isCurrentSprint, activePlatform);
     const activeAlert = dashboardAlerts.find((alert) => alert.id === activeDashboardAlertId);
-    const forecastKpi = decisionKpis.find((card) => card.id === 'forecast');
+    const forecastKpi = decisionKpis.find((card) => card.id === 'risk');
     const sprintState = isMultiSprint
       ? `<strong>${selectedSprints.length}</strong><span>sprints retenus</span>`
       : isCurrentSprint ? `<strong>${sprint.daysRemaining}</strong><span>jours restants</span>` : `<strong>${icon('done')}</strong><span>Sprint terminé</span>`;
