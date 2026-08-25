@@ -23,6 +23,33 @@ Pour lancer l’application avec les DevTools :
 npm run dev
 ```
 
+## Création des installateurs
+
+Pour générer l’installateur Windows NSIS x64 dans `dist/` :
+
+```bash
+npm run build
+```
+
+La commande explicite équivalente est `npm run build:win`.
+
+Pour générer les images d’installation macOS Intel (`x64`) et Apple Silicon
+(`arm64`), exécuter la commande suivante depuis un Mac :
+
+```bash
+npm install
+npm run build:mac
+```
+
+Les fichiers `.dmg` sont générés dans `dist/`. Une distribution macOS sans
+avertissement de sécurité nécessite ensuite une signature et une notarisation
+avec un compte Apple Developer.
+
+Si aucun Mac de développement n’est disponible, le workflow GitHub Actions
+`Build macOS installers` compile automatiquement les deux `.dmg` après un push
+sur `main`. Les installateurs sont disponibles pendant 30 jours dans l’onglet
+**Actions**, à l’intérieur de l’artefact `ComAndDev-KPI-Dashboard-macOS`.
+
 ## Structure
 
 ```text
