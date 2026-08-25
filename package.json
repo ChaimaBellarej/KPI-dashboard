@@ -8,7 +8,9 @@
     "dev": "electron . --dev",
     "build": "electron-builder --win nsis",
     "build:win": "electron-builder --win nsis",
-    "build:mac": "electron-builder --mac dmg --publish never",
+    "build:mac": "npm run build:mac:x64 && npm run build:mac:arm64",
+    "build:mac:x64": "electron-builder --mac dmg --x64 --publish never",
+    "build:mac:arm64": "electron-builder --mac dmg --arm64 --publish never",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
