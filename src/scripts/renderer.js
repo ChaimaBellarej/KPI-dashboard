@@ -196,11 +196,11 @@
     const values = sourceValues.map((value) => Math.round(value * ratio));
     values[0] = kpis.plannedStoryPoints;
     const width = 640;
-    const height = 230;
-    const left = 48;
-    const right = 18;
-    const top = 20;
-    const bottom = 38;
+    const height = 180;
+    const left = 44;
+    const right = 14;
+    const top = 14;
+    const bottom = 30;
     const chartWidth = width - left - right;
     const chartHeight = height - top - bottom;
     const maximum = Math.max(kpis.plannedStoryPoints, ...values, 1);
@@ -214,7 +214,7 @@
       const y = toY(value);
       return `<line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}"></line><text x="${left - 9}" y="${y + 4}">${value}</text>`;
     }).join('');
-    const points = values.map((value, index) => `<circle class="sprint-burndown-point" cx="${toX(index)}" cy="${toY(value)}" r="4"><title>Jour ${index + 1} : ${value} points restants</title></circle>`).join('');
+    const points = values.map((value, index) => `<circle class="sprint-burndown-point" cx="${toX(index)}" cy="${toY(value)}" r="3"><title>Jour ${index + 1} : ${value} points restants</title></circle>`).join('');
     const labels = values.map((value, index) => (index % 2 === 0 || index === values.length - 1) ? `<text class="sprint-burndown-day" x="${toX(index)}" y="${height - 10}">J${index + 1}</text>` : '').join('');
     const scopeLabel = activePlatform === 'All' ? 'Reste réel' : `Reste estimé · ${activePlatform}`;
 
