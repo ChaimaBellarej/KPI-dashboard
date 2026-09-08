@@ -3,7 +3,7 @@
   const currentSprintId = window.FakeDataService?.getCurrentSprint?.().id || 'SPR-24';
   const epics = window.FakeDataService?.getEpics?.() || [];
   const defaultEpic = epics.find((epic) => epic.sprintIds.includes(currentSprintId)) || epics[0] || { id: 'EPIC-CX', sprintIds: [currentSprintId] };
-  const DEFAULT_CONTEXT = Object.freeze({ epicId: defaultEpic.id, sprintId: currentSprintId, sprintIds: Object.freeze([...defaultEpic.sprintIds]), platform: 'All' });
+  const DEFAULT_CONTEXT = Object.freeze({ epicId: defaultEpic.id, sprintId: currentSprintId, sprintIds: Object.freeze([currentSprintId]), platform: 'All' });
   const allowedPlatforms = new Set(['All', 'Web', 'Mobile']);
 
   function sanitize(value = {}) {
@@ -28,11 +28,12 @@
   function load() {
     try {
       const storedContext = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-      if (!storedContext.epicId || !Array.isArray(storedContext.sprintIds)) {
-        const migratedEpic = epics.find((epic) => epic.sprintIds.includes(storedContext.sprintId)) || defaultEpic;
-        return sanitize({ ...storedContext, epicId: migratedEpic.id, sprintIds: migratedEpic.sprintIds });
-      }
-      return sanitize(storedContext);
+      return sanitize({
+        ...storedContext,
+        epicId: defaultEpic.id,
+        sprintId: currentSprintId,
+        sprintIds: [currentSprintId],
+      });
     } catch (error) {
       console.warn('Le contexte enregistré est invalide.', error);
       return { ...DEFAULT_CONTEXT };

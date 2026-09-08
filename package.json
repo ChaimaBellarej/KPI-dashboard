@@ -1,6 +1,6 @@
 {
   "name": "com-dev-kpi",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Tableau de bord desktop de pilotage des sprints et des équipes Com&Dev",
   "main": "main.js",
   "scripts": {
@@ -38,6 +38,7 @@
       "!**/.DS_Store"
     ],
     "win": {
+      "icon": "src/assets/icons/kpi.ico",
       "target": [
         {
           "target": "nsis",
@@ -49,6 +50,7 @@
       "artifactName": "ComAndDev-KPI-Dashboard-Setup-${version}.${ext}"
     },
     "mac": {
+      "icon": "src/assets/icons/kpi.png",
       "target": [
         {
           "target": "dmg",

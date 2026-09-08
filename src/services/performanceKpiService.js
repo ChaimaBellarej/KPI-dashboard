@@ -1,6 +1,4 @@
 (function createPerformanceKpiService() {
-  // Point d'entrée unique pour les règles de calcul partagées par le Dashboard,
-  // l'Équipe et l'Analyse. Ces valeurs pourront être alimentées par Paramètres.
   const DEFAULT_THRESHOLDS = Object.freeze({
     completion: Object.freeze({ riskBelow: 75, targetAt: 85 }),
     blockage: Object.freeze({ criticalAbove: 8 }),

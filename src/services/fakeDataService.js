@@ -11,70 +11,6 @@
   });
 
   const data = {
-    projects: [
-      {
-        id: 'PRJ-CX', key: 'CX', name: 'Portail Expérience Client', status: 'En bonne voie', healthScore: 84, progress: 77,
-        description: 'Moderniser le parcours de souscription, l’espace client et les communications transactionnelles.',
-        owner: 'Alex Martin', technicalLead: 'Lina Moreau', sponsor: 'Direction Produit',
-        startDate: '2026-05-04', endDate: '2026-09-30', currentSprint: 'SPR-24',
-        plannedPoints: 210, deliveredPoints: 162, openTickets: 5, openBugs: 5, blockers: 1, members: 8,
-        sprintPlatforms: { Web: { plannedPoints: 47, deliveredPoints: 39, totalTickets: 6 }, Mobile: { plannedPoints: 27, deliveredPoints: 18, totalTickets: 5 } },
-        repositories: ['client-portal', 'identity-api', 'catalog-api', 'notification-service'],
-        team: ['Lina Moreau', 'Hugo Bernard', 'Mehdi El Amrani', 'Chloé Robert', 'Noah Petit', 'Sarah Cohen', 'Émilie Laurent', 'Rayan Dubois'],
-        milestones: [
-          { name: 'Cadrage & architecture', date: '2026-05-22', status: 'Done', detail: 'Socle technique et parcours cibles validés.' },
-          { name: 'Identité & accès', date: '2026-07-31', status: 'Done', detail: 'SSO entreprise et gestion des sessions livrés.' },
-          { name: 'Expérience de souscription', date: '2026-08-14', status: 'Current', detail: 'Tunnel, préférences et notifications en finalisation.' },
-          { name: 'Stabilisation & lancement', date: '2026-09-30', status: 'Upcoming', detail: 'Recette finale, performance et mise en production.' },
-        ],
-        risks: [
-          { level: 'Critical', title: 'Dépendance fournisseur SMS', detail: 'La validation contractuelle bloque l’activation des notifications.' },
-          { level: 'High', title: 'Exports volumineux', detail: 'Le traitement synchrone provoque encore des timeouts en production.' },
-          { level: 'Medium', title: 'Charge frontend élevée', detail: 'La capacité de la lead frontend dépasse légèrement le seuil prévu.' },
-        ],
-      },
-      {
-        id: 'PRJ-IAM', key: 'IAM', name: 'Identity Hub', status: 'À surveiller', healthScore: 72, progress: 64,
-        description: 'Unifier les identités, les habilitations et la gouvernance des accès pour les applications internes.',
-        owner: 'Sophie Renard', technicalLead: 'Hugo Bernard', sponsor: 'Direction Sécurité',
-        startDate: '2026-04-13', endDate: '2026-10-16', currentSprint: 'SPR-18',
-        plannedPoints: 180, deliveredPoints: 115, openTickets: 7, openBugs: 3, blockers: 2, members: 6,
-        sprintPlatforms: { Web: { plannedPoints: 38, deliveredPoints: 25, totalTickets: 7 }, Mobile: { plannedPoints: 28, deliveredPoints: 20, totalTickets: 6 } },
-        repositories: ['identity-api', 'access-console'],
-        team: ['Hugo Bernard', 'Chloé Robert', 'Noah Petit', 'Sarah Cohen', 'Émilie Laurent', 'Rayan Dubois'],
-        milestones: [
-          { name: 'Référentiel des identités', date: '2026-05-29', status: 'Done', detail: 'Modèle d’identité et règles de synchronisation validés.' },
-          { name: 'Authentification fédérée', date: '2026-07-24', status: 'Done', detail: 'Connexion des premiers fournisseurs SAML.' },
-          { name: 'Console d’habilitation', date: '2026-08-28', status: 'Current', detail: 'Délégation des rôles et circuit de validation.' },
-          { name: 'Audit & généralisation', date: '2026-10-16', status: 'Upcoming', detail: 'Journalisation, audit sécurité et déploiement global.' },
-        ],
-        risks: [
-          { level: 'Critical', title: 'Validation sécurité en attente', detail: 'Deux flux d’authentification nécessitent une revue de sécurité.' },
-          { level: 'High', title: 'Dépendance annuaire historique', detail: 'La qualité des attributs ralentit les tests de synchronisation.' },
-          { level: 'Medium', title: 'Couverture de tests', detail: 'Les scénarios de délégation restent partiellement automatisés.' },
-        ],
-      },
-      {
-        id: 'PRJ-DATA', key: 'DATA', name: 'DataOps Insights', status: 'En préparation', healthScore: 91, progress: 31,
-        description: 'Industrialiser la collecte des métriques produit et fournir des indicateurs fiables aux équipes métier.',
-        owner: 'Camille Petit', technicalLead: 'Mehdi El Amrani', sponsor: 'Direction Data',
-        startDate: '2026-07-06', endDate: '2026-12-11', currentSprint: 'SPR-06',
-        plannedPoints: 144, deliveredPoints: 45, openTickets: 12, openBugs: 1, blockers: 0, members: 5,
-        sprintPlatforms: { Web: { plannedPoints: 31, deliveredPoints: 12, totalTickets: 8 }, Mobile: { plannedPoints: 21, deliveredPoints: 8, totalTickets: 6 } },
-        repositories: ['analytics-pipeline', 'insights-dashboard'],
-        team: ['Mehdi El Amrani', 'Chloé Robert', 'Noah Petit', 'Émilie Laurent', 'Rayan Dubois'],
-        milestones: [
-          { name: 'Cadrage des sources', date: '2026-07-24', status: 'Done', detail: 'Sources, responsabilités et contrats de données définis.' },
-          { name: 'Pipeline pilote', date: '2026-08-21', status: 'Current', detail: 'Première chaîne de collecte en environnement de test.' },
-          { name: 'Qualité & observabilité', date: '2026-10-09', status: 'Upcoming', detail: 'Contrôles de qualité et alertes sur les traitements.' },
-          { name: 'Tableaux métier', date: '2026-12-11', status: 'Upcoming', detail: 'Mise à disposition des premiers indicateurs certifiés.' },
-        ],
-        risks: [
-          { level: 'Medium', title: 'Qualité des données sources', detail: 'Deux sources ne disposent pas encore de règles de validation.' },
-          { level: 'Low', title: 'Disponibilité métier', detail: 'Les ateliers de définition des KPI doivent être sécurisés.' },
-        ],
-      },
-    ],
     epics: [
       {
         id: 'EPIC-CX', key: 'EPIC-1', name: 'Epic 1', status: 'En cours',
@@ -122,8 +58,6 @@
       { id: 2, name: 'Émilie Laurent', initials: 'EL', role: 'QA Automation', teamPlatforms: ['Web'], capacityTests: 80, plannedTests: 72, testsExecuted: 72, successRate: 94, availabilityPercent: 100, activeTickets: 1, validatedBugs: 2, bugsFound: 4, automationRate: 84, scenariosAutomated: 67, coverage: 91, deliveredPoints: 0, platformStats: { Web: { ticketsTested: 6, bugsDetected: 2, bugsFixed: 1, rejected: 1 }, Mobile: { ticketsTested: 5, bugsDetected: 2, bugsFixed: 1, rejected: 0 } }, skills: ['Playwright', 'API Testing', 'CI/CD'], focus: 'Automatisation des non-régressions du tunnel client.', joinedAt: '2024-05-06' },
       { id: 3, name: 'Rayan Dubois', initials: 'RD', role: 'Testeur fonctionnel', teamPlatforms: ['Mobile'], capacityTests: 70, plannedTests: 58, testsExecuted: 58, successRate: 91, availabilityPercent: 90, activeTickets: 1, validatedBugs: 3, bugsFound: 5, automationRate: 42, scenariosAutomated: 29, coverage: 82, deliveredPoints: 0, platformStats: { Web: { ticketsTested: 4, bugsDetected: 1, bugsFixed: 1, rejected: 1 }, Mobile: { ticketsTested: 7, bugsDetected: 4, bugsFixed: 1, rejected: 2 } }, skills: ['Recette métier', 'Exploratoire', 'Mobile'], focus: 'Validation fonctionnelle des préférences et notifications.', joinedAt: '2025-01-20' },
     ],
-    // Historique individuel fictif utilisé par la page Équipe. Les valeurs sont
-    // conservées par sprint pour permettre une consolidation sur plusieurs sprints.
     teamSprintStats: {
       'SPR-24': {
         developers: {
@@ -196,12 +130,6 @@
         },
       },
     },
-    commits: [
-      { sha: 'a72f3c1', author: 'Lina Moreau', initials: 'LM', message: 'feat: finalise le parcours de souscription', repository: 'client-portal', minutesAgo: 18 },
-      { sha: '9be48d2', author: 'Hugo Bernard', initials: 'HB', message: 'fix: sécurise le renouvellement des jetons SSO', repository: 'identity-api', minutesAgo: 42 },
-      { sha: 'c18e905', author: 'Mehdi El Amrani', initials: 'ME', message: 'perf: réduit le temps de réponse du catalogue', repository: 'catalog-api', minutesAgo: 68 },
-      { sha: '4f0bc77', author: 'Chloé Robert', initials: 'CR', message: 'test: complète la couverture des notifications', repository: 'notification-service', minutesAgo: 105 },
-    ],
     pullRequests: [
       { id: 184, title: 'Nouveau parcours de souscription', status: 'Merged', author: 'Lina Moreau', repository: 'client-portal', createdAt: '2026-08-02', updatedAt: '2026-08-05', additions: 268, deletions: 42, comments: 7, reviews: 3, reviewers: ['Hugo Bernard', 'Sarah Cohen'], checks: 'Passed', sourceBranch: 'feat/subscription-flow', targetBranch: 'main', firstReviewHours: 4, mergeHours: 18, description: 'Intègre le nouveau tunnel de souscription en trois étapes et les validations associées.' },
       { id: 187, title: 'Préférences de communication', status: 'Open', author: 'Hugo Bernard', repository: 'identity-api', createdAt: '2026-08-03', updatedAt: '2026-08-06', additions: 510, deletions: 97, comments: 4, reviews: 1, reviewers: ['Chloé Robert'], checks: 'Pending', sourceBranch: 'feat/email-preferences', targetBranch: 'main', firstReviewHours: 22, mergeHours: null, description: 'Expose les préférences utilisateur et sécurise leur mise à jour.' },
@@ -211,24 +139,6 @@
       { id: 195, title: 'Composants du tableau d’abonnements', status: 'Review', author: 'Lina Moreau', repository: 'client-portal', createdAt: '2026-08-05', updatedAt: '2026-08-06', additions: 143, deletions: 36, comments: 3, reviews: 1, reviewers: ['Sarah Cohen'], checks: 'Passed', sourceBranch: 'feat/subscription-table', targetBranch: 'main', firstReviewHours: 6, mergeHours: null, description: 'Ajoute le tri, la pagination et les nouveaux états visuels du tableau.' },
       { id: 197, title: 'Mise à jour de la pipeline de déploiement', status: 'Merged', author: 'Noah Petit', repository: 'infrastructure', createdAt: '2026-08-03', updatedAt: '2026-08-05', additions: 76, deletions: 20, comments: 2, reviews: 2, reviewers: ['Mehdi El Amrani'], checks: 'Passed', sourceBranch: 'chore/deployment-pipeline', targetBranch: 'main', firstReviewHours: 5, mergeHours: 14, description: 'Parallélise les tests et ajoute le contrôle de sécurité avant déploiement.' },
       { id: 198, title: 'Gestion centralisée des erreurs SSO', status: 'Draft', author: 'Hugo Bernard', repository: 'identity-api', createdAt: '2026-08-06', updatedAt: '2026-08-06', additions: 45, deletions: 8, comments: 0, reviews: 0, reviewers: [], checks: 'Pending', sourceBranch: 'wip/sso-errors', targetBranch: 'main', firstReviewHours: null, mergeHours: null, description: 'Prototype la gestion centralisée des erreurs d’authentification.' },
-    ],
-    githubDailyActivity: [
-      { label: '28 juil.', commits: 14, opened: 1, merged: 0 },
-      { label: '29 juil.', commits: 18, opened: 0, merged: 1 },
-      { label: '30 juil.', commits: 21, opened: 1, merged: 0 },
-      { label: '31 juil.', commits: 16, opened: 0, merged: 1 },
-      { label: '1 août', commits: 25, opened: 2, merged: 0 },
-      { label: '2 août', commits: 12, opened: 1, merged: 1 },
-      { label: '3 août', commits: 27, opened: 2, merged: 0 },
-      { label: '4 août', commits: 23, opened: 2, merged: 1 },
-      { label: '5 août', commits: 31, opened: 1, merged: 2 },
-      { label: '6 août', commits: 26, opened: 1, merged: 0 },
-    ],
-    repositories: [
-      { name: 'client-portal', language: 'JavaScript', commits: 68, openPullRequests: 2, coverage: 87, defaultBranch: 'main' },
-      { name: 'identity-api', language: 'Node.js', commits: 47, openPullRequests: 2, coverage: 91, defaultBranch: 'main' },
-      { name: 'catalog-api', language: 'Node.js', commits: 42, openPullRequests: 0, coverage: 89, defaultBranch: 'main' },
-      { name: 'notification-service', language: 'Node.js', commits: 36, openPullRequests: 1, coverage: 84, defaultBranch: 'main' },
     ],
     bugs: [
       { id: 'BUG-91', title: 'Double notification après reconnexion', platform: 'Mobile', severity: 'Major', status: 'Open', assignee: 'Chloé Robert', reporter: 'Sarah Cohen', createdAt: '2026-08-01', updatedAt: '2026-08-06', ageDays: 5, impact: 'Élevé', environment: 'Production', linkedTicket: 'CD-353', targetDays: 3, description: 'Une reconnexion réseau déclenche deux fois la notification de confirmation.', recommendation: 'Ajouter une clé d’idempotence avant le prochain déploiement.' },
@@ -336,11 +246,6 @@
   applyPersonAliases(data);
   data.developers.forEach((developer, index) => { developer.initials = `D${index + 1}`; });
   data.testers.forEach((tester, index) => { tester.initials = `T${index + 1}`; });
-  data.commits.forEach((commit) => {
-    const developer = data.developers.find((member) => member.name === commit.author);
-    const tester = data.testers.find((member) => member.name === commit.author);
-    commit.initials = developer?.initials || tester?.initials || commit.initials;
-  });
 
   function clone(value) {
     return JSON.parse(JSON.stringify(value));
@@ -354,53 +259,6 @@
     return clone(data.currentSprint);
   }
 
-  function getTickets() {
-    return clone(data.tickets);
-  }
-
-  function getTicketsByPlatform(platform = 'All') {
-    const normalizedPlatform = String(platform).trim().toLowerCase();
-    const platformMap = { all: 'All', web: 'Web', mobile: 'Mobile' };
-    const selectedPlatform = platformMap[normalizedPlatform];
-
-    if (!selectedPlatform) {
-      return [];
-    }
-
-    const tickets = selectedPlatform === 'All'
-      ? data.tickets
-      : data.tickets.filter((ticket) => ticket.platform === selectedPlatform);
-
-    return clone(tickets);
-  }
-
-  function getBugs() {
-    return clone(data.bugs);
-  }
-
-  function getBugsByPlatform(platform = 'All') {
-    const selectedPlatform = String(platform).trim().toLowerCase();
-    if (selectedPlatform === 'all') return clone(data.bugs);
-    return clone(data.bugs.filter((bug) => bug.platform.toLowerCase() === selectedPlatform));
-  }
-
-  function getBugTrend() {
-    return clone(data.bugTrend);
-  }
-
-  function getTeam() {
-    return { developers: clone(data.developers), testers: clone(data.testers) };
-  }
-
-  function getGithubActivity() {
-    return {
-      commits: clone(data.commits),
-      pullRequests: clone(data.pullRequests),
-      dailyActivity: clone(data.githubDailyActivity),
-      repositories: clone(data.repositories),
-    };
-  }
-
   function getSprints() {
     return clone(data.sprints);
   }
@@ -409,34 +267,11 @@
     return clone(data.epics);
   }
 
-  function getProjects() {
-    return clone(data.projects);
-  }
-
-  function getProjectById(projectId) {
-    const project = data.projects.find((item) => item.id === projectId);
-    return project ? clone(project) : null;
-  }
-
-  function getSprintById(sprintId) {
-    const sprint = data.sprints.find((item) => item.id === sprintId);
-    return sprint ? clone(sprint) : null;
-  }
 
   window.FakeDataService = Object.freeze({
     getDashboardData,
     getCurrentSprint,
-    getTickets,
-    getTicketsByPlatform,
-    getBugs,
-    getBugsByPlatform,
-    getBugTrend,
-    getTeam,
-    getGithubActivity,
     getSprints,
     getEpics,
-    getProjects,
-    getProjectById,
-    getSprintById,
   });
 }());

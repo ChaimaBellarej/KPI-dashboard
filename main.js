@@ -1,16 +1,23 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeImage } = require('electron');
 const path = require('path');
 
 const isDevelopment = process.argv.includes('--dev');
+const appIconPath = path.join(
+  __dirname,
+  'src',
+  'assets',
+  'icons',
+  process.platform === 'win32' ? 'kpi.ico' : 'kpi.png',
+);
 let mainWindow = null;
 
-// En développement, isole le cache Chromium dans le dossier temporaire du système.
-// Cela évite les conflits de cache entre lancements Electron sans affecter les données métier.
 if (!app.isPackaged) {
   app.setPath('sessionData', path.join(app.getPath('temp'), 'com-dev-kpi', 'session-data'));
 }
 
 function createMainWindow() {
+  const windowIcon = nativeImage.createFromPath(appIconPath);
+
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -19,6 +26,7 @@ function createMainWindow() {
     show: false,
     backgroundColor: '#F7F9F5',
     title: 'Com&Dev KPI',
+    icon: windowIcon,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -27,6 +35,10 @@ function createMainWindow() {
       sandbox: true,
     },
   });
+
+  if (process.platform === 'win32' || process.platform === 'linux') {
+    mainWindow.setIcon(windowIcon);
+  }
 
   mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
 
@@ -55,6 +67,13 @@ ipcMain.handle('dashboard:refresh', async () => ({
 }));
 
 app.whenReady().then(() => {
+  if (process.platform === 'win32') {
+    app.setAppUserModelId('com.comanddev.kpidashboard');
+  }
+  if (process.platform === 'darwin') {
+    app.dock.setIcon(appIconPath);
+  }
+
   createMainWindow();
 
   app.on('activate', () => {
