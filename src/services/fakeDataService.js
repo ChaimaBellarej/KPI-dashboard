@@ -1,4 +1,4 @@
-(function createFakeDataService() {
+(function createFakeDataService(globalScope) {
   const PERSON_ALIASES = Object.freeze({
     'Lina Moreau': 'Dev 1',
     'Hugo Bernard': 'Dev 2',
@@ -268,10 +268,17 @@
   }
 
 
-  window.FakeDataService = Object.freeze({
+  const fakeDataService = Object.freeze({
     getDashboardData,
     getCurrentSprint,
     getSprints,
     getEpics,
   });
-}());
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = fakeDataService;
+  }
+  if (globalScope) {
+    globalScope.FakeDataService = fakeDataService;
+  }
+}(typeof window !== 'undefined' ? window : null));

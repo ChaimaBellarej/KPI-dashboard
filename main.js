@@ -1,5 +1,7 @@
 const { app, BrowserWindow, ipcMain, nativeImage } = require('electron');
 const path = require('path');
+const dataProvider = require('./src/main/providers/dataProvider');
+const { registerDataHandlers } = require('./src/main/ipc/dataHandlers');
 
 const isDevelopment = process.argv.includes('--dev');
 const appIconPath = path.join(
@@ -65,6 +67,8 @@ ipcMain.handle('dashboard:refresh', async () => ({
   success: true,
   synchronizedAt: new Date().toISOString(),
 }));
+
+registerDataHandlers(ipcMain, dataProvider);
 
 app.whenReady().then(() => {
   if (process.platform === 'win32') {
