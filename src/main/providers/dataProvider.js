@@ -4,6 +4,7 @@ const mockProvider = require('./mockProvider');
 const realProvider = require('./realProvider');
 
 const providers = Object.freeze({ mock: mockProvider, real: realProvider });
+let latestDashboardData = null;
 
 function getActiveProvider() {
   return providers[getDataMode()];
@@ -11,11 +12,16 @@ function getActiveProvider() {
 
 async function getDashboardData() {
   const data = await getActiveProvider().getDashboardData();
-  return normalizeDashboardData(data);
+  latestDashboardData = normalizeDashboardData(data);
+  return latestDashboardData;
 }
 
 function getSourceInfo() {
   return getActiveProvider().getInfo();
 }
 
-module.exports = Object.freeze({ getDashboardData, getSourceInfo });
+function getLatestDashboardData() {
+  return latestDashboardData;
+}
+
+module.exports = Object.freeze({ getDashboardData, getSourceInfo, getLatestDashboardData });

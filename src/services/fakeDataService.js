@@ -246,33 +246,42 @@
   applyPersonAliases(data);
   data.developers.forEach((developer, index) => { developer.initials = `D${index + 1}`; });
   data.testers.forEach((tester, index) => { tester.initials = `T${index + 1}`; });
+  let activeData = data;
 
   function clone(value) {
     return JSON.parse(JSON.stringify(value));
   }
 
   function getDashboardData() {
-    return clone(data);
+    return clone(activeData);
   }
 
   function getCurrentSprint() {
-    return clone(data.currentSprint);
+    return clone(activeData.currentSprint);
   }
 
   function getSprints() {
-    return clone(data.sprints);
+    return clone(activeData.sprints);
   }
 
   function getEpics() {
-    return clone(data.epics);
+    return clone(activeData.epics);
   }
 
+  function setDashboardData(value) {
+    if (!value?.currentSprint?.id || !Array.isArray(value.epics) || !Array.isArray(value.sprints)) {
+      throw new TypeError('La source du dashboard est invalide.');
+    }
+    activeData = clone(value);
+    return getDashboardData();
+  }
 
   const fakeDataService = Object.freeze({
     getDashboardData,
     getCurrentSprint,
     getSprints,
     getEpics,
+    setDashboardData,
   });
 
   if (typeof module !== 'undefined' && module.exports) {

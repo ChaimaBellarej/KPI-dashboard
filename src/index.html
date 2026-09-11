@@ -9,7 +9,28 @@
     <link rel="stylesheet" href="styles/style.css">
   </head>
   <body>
-    <div class="app-shell">
+    <section class="auth-screen" id="auth-screen" aria-labelledby="sign-in-title">
+      <div class="auth-card">
+        <div class="auth-brand">
+          <span class="auth-brand-logo"><img src="assets/logo/logo.jpg" alt="Logo Com&amp;Dev"></span>
+          <span><strong>Com&amp;Dev KPI</strong><small>Pilotage des équipes</small></span>
+        </div>
+        <div class="auth-heading">
+          <span>Accès administrateur</span>
+          <h1 id="sign-in-title">Bienvenue</h1>
+          <p>Connectez-vous pour accéder à l’espace de pilotage.</p>
+        </div>
+        <form class="auth-form" id="sign-in-form" novalidate>
+          <label for="sign-in-username"><span>Nom d’utilisateur</span><input id="sign-in-username" name="username" type="text" autocomplete="username" spellcheck="false" required></label>
+          <label for="sign-in-password"><span>Mot de passe</span><input id="sign-in-password" name="password" type="password" autocomplete="current-password" required></label>
+          <p class="auth-error" id="sign-in-error" role="alert" hidden></p>
+          <button id="sign-in-submit" type="submit"><span>Se connecter</span></button>
+        </form>
+        <p class="auth-footnote">Session locale sécurisée · SQL Server</p>
+      </div>
+    </section>
+
+    <div class="app-shell" hidden>
       <aside class="sidebar" aria-label="Navigation principale">
         <div class="brand">
           <div class="brand-mark brand-official-logo">
@@ -39,12 +60,12 @@
             <button class="refresh-button" id="refresh-button" type="button"><span class="refresh-icon" data-app-icon="refresh" aria-hidden="true"></span><span class="refresh-label">Actualiser</span></button>
             <div class="user-area">
               <button class="user-menu-toggle" id="user-menu-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu">
-                <span class="avatar" aria-hidden="true">AM</span>
-                <span class="user-menu-copy"><strong>Alex Martin</strong><span>Administrateur</span></span>
+                <span class="avatar" id="topbar-user-avatar" aria-hidden="true">--</span>
+                <span class="user-menu-copy"><strong id="topbar-user-name">Administrateur</strong><span>Administrateur</span></span>
                 <span class="chevron" data-app-icon="chevronDown" aria-hidden="true"></span>
               </button>
               <section class="user-menu" id="user-menu" role="menu" aria-label="Compte administrateur" hidden>
-                <div class="user-menu-profile"><span class="avatar" aria-hidden="true">AM</span><div><strong>Alex Martin</strong><span>Administrateur</span></div></div>
+                <div class="user-menu-profile"><span class="avatar" id="menu-user-avatar" aria-hidden="true">--</span><div><strong id="menu-user-name">Administrateur</strong><span>Administrateur</span></div></div>
                 <button type="button" role="menuitem" id="user-settings"><span data-app-icon="settings" aria-hidden="true"></span><span>Paramètres</span></button>
                 <div class="user-menu-divider" aria-hidden="true"></div>
                 <button class="user-logout" type="button" role="menuitem" id="user-logout"><span data-app-icon="logout" aria-hidden="true"></span><span>Déconnexion</span></button>
@@ -72,21 +93,14 @@
       </main>
     </div>
 
-    <div class="session-overlay" id="session-overlay" role="dialog" aria-modal="true" aria-labelledby="session-title" hidden>
-      <section class="session-card">
-        <div class="brand-mark" aria-hidden="true"><span>C</span><i>&amp;</i><span>D</span></div>
-        <span>Com&amp;Dev KPI</span>
-        <h2 id="session-title">Session fermée</h2>
-        <p>Vous êtes déconnecté de l’espace de pilotage.</p>
-        <button type="button" id="session-reconnect">Se reconnecter</button>
-      </section>
-    </div>
-
     <script src="scripts/iconService.js"></script>
     <script src="services/fakeDataService.js"></script>
     <script src="services/appStateService.js"></script>
+    <script src="shared/kpiCalculator.js"></script>
     <script src="services/sprintKpiService.js"></script>
+    <script src="shared/kpiThresholdRules.js"></script>
     <script src="services/kpiThresholdService.js"></script>
+    <script src="services/kpiHistoryService.js"></script>
     <script src="services/performanceKpiService.js"></script>
     <script src="services/viewStateService.js"></script>
     <script src="scripts/teamCapacity.js"></script>

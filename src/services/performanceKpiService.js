@@ -32,22 +32,19 @@
   }
 
   function calculateCompletion(delivered, planned) {
-    return percentage(delivered, planned);
+    return window.KpiCalculator.calculateCompletion(delivered, planned);
   }
 
   function calculateBlockage(blocked, totalTickets) {
-    return percentage(blocked, totalTickets);
+    return window.KpiCalculator.calculateBlockage(blocked, totalTickets);
   }
 
   function calculateQuality(openBugs, totalTickets) {
-    return Math.max(0, 100 - percentage(openBugs, totalTickets));
+    return window.KpiCalculator.calculateQuality(openBugs, totalTickets);
   }
 
   function calculateDeliveryReliability(metric) {
-    const completionRate = number(metric?.completionRate);
-    const blockageRate = calculateBlockage(metric?.ticketsBlocked, metric?.totalTickets);
-    const qualityRate = calculateQuality(metric?.openBugs, metric?.totalTickets);
-    return Math.round((completionRate * 0.5) + ((100 - blockageRate) * 0.3) + (qualityRate * 0.2));
+    return window.KpiCalculator.calculateDeliveryReliability(metric);
   }
 
   function calculateUtilization(assigned, capacity) {
@@ -117,9 +114,10 @@
     });
   }
 
-  function getSprintPlatformMetrics(data, sprint) {
-    if (sprint.id === data.currentSprint.id) {
-      return window.SprintKpiService.calculateByPlatform(data.currentSprint, data.tickets, data.bugs);
+  function getSprintPlatformMetrics(data, sprint, options = {}) {
+    const ticketsHaveSprintLinks = data.tickets.some((ticket) => Array.isArray(ticket.sprintIds) || ticket.sprintId);
+    if (sprint.id === data.currentSprint.id || ticketsHaveSprintLinks) {
+      return window.SprintKpiService.calculateByPlatform(sprint, data.tickets, data.bugs, options);
     }
     return Object.freeze({
       All: createHistoricalMetric(null, 'All', sprint),

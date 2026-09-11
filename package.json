@@ -6,6 +6,17 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
+    "jira:test": "electron . --test-jira",
+    "github:test": "electron . --test-github",
+    "jira-github:test": "electron . --test-jira-github",
+    "sql:test": "electron . --test-sql",
+    "sql:init": "electron . --init-sql",
+    "sql:settings:test": "electron . --test-sql-settings",
+    "snapshot:test": "electron . --test-snapshot",
+    "history:test": "electron . --test-history",
+    "auth:test": "electron . --test-auth",
+    "burndown:test": "electron . --test-burndown",
+    "admin:create": "node src/main/cli/createAdmin.js",
     "build": "electron-builder --win nsis",
     "build:win": "electron-builder --win nsis",
     "build:mac": "npm run build:mac:x64 && npm run build:mac:arm64",
@@ -70,5 +81,10 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Com&Dev KPI Dashboard"
     }
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "msnodesqlv8": "^5.3.0",
+    "mssql": "^12.7.1"
   }
 }

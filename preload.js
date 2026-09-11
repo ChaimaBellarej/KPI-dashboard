@@ -5,4 +5,14 @@ contextBridge.exposeInMainWorld('electronAPI', Object.freeze({
   refreshDashboard: () => ipcRenderer.invoke('dashboard:refresh'),
   getDataSourceInfo: () => ipcRenderer.invoke('data:get-source-info'),
   getDashboardData: () => ipcRenderer.invoke('data:get-dashboard'),
+  getKpiSettings: (projectKey) => ipcRenderer.invoke('settings:kpi:get', projectKey),
+  saveKpiSettings: (projectKey, settings) => ipcRenderer.invoke('settings:kpi:save', projectKey, settings),
+  captureKpiSnapshots: (context) => ipcRenderer.invoke('snapshots:capture', context),
+  getKpiHistory: (context) => ipcRenderer.invoke('snapshots:get-history', context),
+  login: (credentials) => ipcRenderer.invoke('auth:login', {
+    username: credentials?.username,
+    password: credentials?.password,
+  }),
+  logout: () => ipcRenderer.invoke('auth:logout'),
+  getCurrentUser: () => ipcRenderer.invoke('auth:get-current-user'),
 }));

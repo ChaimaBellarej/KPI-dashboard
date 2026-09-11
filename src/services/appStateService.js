@@ -1,27 +1,43 @@
 (function createAppStateService() {
   const STORAGE_KEY = 'comdev-kpi-context';
-  const currentSprintId = window.FakeDataService?.getCurrentSprint?.().id || 'SPR-24';
-  const epics = window.FakeDataService?.getEpics?.() || [];
-  const defaultEpic = epics.find((epic) => epic.sprintIds.includes(currentSprintId)) || epics[0] || { id: 'EPIC-CX', sprintIds: [currentSprintId] };
-  const DEFAULT_CONTEXT = Object.freeze({ epicId: defaultEpic.id, sprintId: currentSprintId, sprintIds: Object.freeze([currentSprintId]), platform: 'All' });
   const allowedPlatforms = new Set(['All', 'Web', 'Mobile']);
+  let currentSprintId;
+  let epics;
+  let defaultEpic;
+  let defaultContext;
+  let context;
+
+  function readSourceContext() {
+    currentSprintId = String(window.FakeDataService?.getCurrentSprint?.().id || 'SPR-24');
+    epics = window.FakeDataService?.getEpics?.() || [];
+    defaultEpic = epics.find((epic) => epic.sprintIds?.includes(currentSprintId))
+      || epics[0]
+      || { id: 'EPIC-CX', sprintIds: [currentSprintId] };
+    defaultContext = Object.freeze({
+      epicId: defaultEpic.id,
+      sprintId: currentSprintId,
+      sprintIds: Object.freeze([currentSprintId]),
+      platform: 'All',
+    });
+  }
 
   function sanitize(value = {}) {
     const epic = epics.find((item) => item.id === value.epicId)
-      || epics.find((item) => item.sprintIds.includes(value.sprintId))
+      || epics.find((item) => item.sprintIds?.includes(value.sprintId))
       || defaultEpic;
+    const epicSprintIds = epic.sprintIds?.length ? epic.sprintIds : [currentSprintId];
     const requestedSprintIds = Array.isArray(value.sprintIds)
       ? value.sprintIds
-      : value.sprintId && epic.sprintIds.includes(value.sprintId)
+      : value.sprintId && epicSprintIds.includes(value.sprintId)
         ? [value.sprintId]
-        : epic.sprintIds;
-    const sprintIds = epic.sprintIds.filter((sprintId) => requestedSprintIds.includes(sprintId));
-    const validSprintIds = sprintIds.length ? sprintIds : [epic.sprintIds[0] || currentSprintId];
+        : epicSprintIds;
+    const sprintIds = epicSprintIds.filter((sprintId) => requestedSprintIds.includes(sprintId));
+    const validSprintIds = sprintIds.length ? sprintIds : [epicSprintIds[0] || currentSprintId];
     return {
       epicId: epic.id,
       sprintId: validSprintIds[0],
       sprintIds: validSprintIds,
-      platform: allowedPlatforms.has(value.platform) ? value.platform : DEFAULT_CONTEXT.platform,
+      platform: allowedPlatforms.has(value.platform) ? value.platform : defaultContext.platform,
     };
   }
 
@@ -36,11 +52,12 @@
       });
     } catch (error) {
       console.warn('Le contexte enregistré est invalide.', error);
-      return { ...DEFAULT_CONTEXT };
+      return { ...defaultContext };
     }
   }
 
-  let context = load();
+  readSourceContext();
+  context = load();
 
   function persist() {
     try {
@@ -74,11 +91,20 @@
   }
 
   function reset() {
-    context = { ...DEFAULT_CONTEXT, sprintIds: [...DEFAULT_CONTEXT.sprintIds] };
+    context = { ...defaultContext, sprintIds: [...defaultContext.sprintIds] };
     persist();
     notify();
     return getContext();
   }
 
-  window.AppStateService = Object.freeze({ getContext, setContext, reset });
+  function reload(options = {}) {
+    const previousContext = context;
+    readSourceContext();
+    context = options.preserve ? sanitize(previousContext) : load();
+    persist();
+    if (options.notify) notify();
+    return getContext();
+  }
+
+  window.AppStateService = Object.freeze({ getContext, setContext, reset, reload });
 }());

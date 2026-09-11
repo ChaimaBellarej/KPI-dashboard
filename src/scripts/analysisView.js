@@ -30,6 +30,14 @@
   }
 
   function getAnalysis(data) {
+    const context = window.AppStateService.getContext();
+    const selectedSprintIds = new Set(context.sprintIds.map(String));
+    const matchesContext = (item) => {
+      const epicMatches = item.epicId ? item.epicId === context.epicId : data.source !== 'jira';
+      const linkedSprints = Array.isArray(item.sprintIds) ? item.sprintIds.map(String) : item.sprintId ? [String(item.sprintId)] : [];
+      const sprintMatches = !linkedSprints.length || linkedSprints.some((id) => selectedSprintIds.has(id));
+      return epicMatches && sprintMatches;
+    };
     const sprints = getChronologicalSprints(data);
     const bugTrend = data.bugTrend.slice(-state.period);
     const velocities = sprints.map((sprint) => sprint.deliveredPoints);
@@ -44,14 +52,19 @@
     const developerCapacity = sum(data.developers, (member) => member.capacityPoints);
     const developerAssigned = sum(data.developers, (member) => member.assignedPoints);
     const capacityRate = developerCapacity ? Math.round((developerAssigned / developerCapacity) * 100) : 0;
-    const criticalBugs = data.bugs.filter((bug) => bug.severity === 'Critical' && bug.status !== 'Closed');
-    const blockedTickets = data.tickets.filter((ticket) => ticket.status === 'Blocked');
+    const criticalBugs = data.bugs.filter((bug) => matchesContext(bug) && bug.severity === 'Critical' && bug.status !== 'Closed');
+    const blockedTickets = data.tickets.filter((ticket) => matchesContext(ticket) && ticket.status === 'Blocked');
     const overloadedMembers = data.developers.filter((member) => window.PerformanceKpiService.classifyLoad(
       window.PerformanceKpiService.calculateUtilization(member.assignedPoints, member.capacityPoints),
     ).key === 'overloaded');
     const failedChecks = data.pullRequests.filter((pullRequest) => pullRequest.checks === 'Failed');
     const reviewerlessPullRequests = data.pullRequests.filter((pullRequest) => pullRequest.status !== 'Merged' && !pullRequest.reviewers.length);
-    const platformKpis = window.SprintKpiService.calculateByPlatform(data.currentSprint, data.tickets, data.bugs);
+    const platformKpis = window.SprintKpiService.calculateByPlatform(
+      data.currentSprint,
+      data.tickets,
+      data.bugs,
+      { epicId: context.epicId, strictEpic: data.source === 'jira' },
+    );
     const health = window.PerformanceKpiService.calculateHealth(platformKpis.All, {
       overloadedMembers: overloadedMembers.length,
       failedChecks: failedChecks.length,
@@ -208,7 +221,12 @@
 
   function aggregateSelectedSprintMetric(sprints, platform = 'All') {
     const data = window.FakeDataService.getDashboardData();
-    const metrics = sprints.map((sprint) => window.PerformanceKpiService.getSprintPlatformMetrics(data, sprint)[platform]);
+    const context = window.AppStateService.getContext();
+    const metrics = sprints.map((sprint) => window.PerformanceKpiService.getSprintPlatformMetrics(
+      data,
+      sprint,
+      { epicId: context.epicId, strictEpic: data.source === 'jira' },
+    )[platform]);
     return window.PerformanceKpiService.aggregateMetrics(metrics, platform);
   }
 
@@ -253,7 +271,11 @@
   }
 
   function getSprintMetric(sprint, platform, data) {
-    const metrics = window.PerformanceKpiService.getSprintPlatformMetrics(data, sprint);
+    const metrics = window.PerformanceKpiService.getSprintPlatformMetrics(
+      data,
+      sprint,
+      { epicId: window.AppStateService.getContext().epicId, strictEpic: data.source === 'jira' },
+    );
     return metrics[platform] || metrics.All;
   }
 
@@ -268,22 +290,42 @@
     return `<span class="analysis-variation ${tone}">${delta === 0 ? 'Stable' : `${sign}${delta}${suffix}`}</span>`;
   }
 
-  function createSprintVariations(selectedSprint, previousSprint, scopedMetric, previousMetric) {
-    const previousLabel = previousSprint?.id || 'aucun sprint antérieur';
+  function createStoredVariation(delta, suffix = '', inverse = false) {
+    if (delta === null || delta === undefined) {
+      return '<span class="analysis-variation neutral">Historique indisponible</span>';
+    }
+    const isPositive = inverse ? delta < 0 : delta > 0;
+    const tone = delta === 0 ? 'neutral' : isPositive ? 'positive' : 'negative';
+    const sign = delta > 0 ? '+' : '';
+    return `<span class="analysis-variation ${tone}">${delta === 0 ? 'Stable' : `${sign}${delta}${suffix}`}</span>`;
+  }
+
+  function createSprintVariations(selectedSprint, previousSprint, scopedMetric, previousMetric, data) {
+    const usesSqlHistory = data.source === 'jira';
+    const history = usesSqlHistory ? window.KpiHistoryService?.getHistory() : null;
+    const previousLabel = usesSqlHistory
+      ? history?.previous?.capturedAtUtc
+        ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(history.previous.capturedAtUtc))
+        : 'aucune mesure antérieure'
+      : previousSprint?.id || 'aucun sprint antérieur';
     const reliability = window.PerformanceKpiService.calculateDeliveryReliability(scopedMetric);
     const previousReliability = previousMetric ? window.PerformanceKpiService.calculateDeliveryReliability(previousMetric) : null;
     const quality = window.PerformanceKpiService.calculateQuality(scopedMetric.openBugs, scopedMetric.totalTickets);
     const previousQuality = previousMetric ? window.PerformanceKpiService.calculateQuality(previousMetric.openBugs, previousMetric.totalTickets) : null;
     const blockageRate = window.PerformanceKpiService.calculateBlockage(scopedMetric.ticketsBlocked, scopedMetric.totalTickets);
     const previousBlockageRate = previousMetric ? window.PerformanceKpiService.calculateBlockage(previousMetric.ticketsBlocked, previousMetric.totalTickets) : null;
+    const variation = (metric, currentValue, previousValue, inverse = false) => usesSqlHistory
+      ? createStoredVariation(history?.deltas?.[metric] ?? null, ' points de %', inverse)
+      : createVariationValue(currentValue, previousValue, ' points de %', inverse);
     const variations = [
-      ['percentage', 'Complétion', `${scopedMetric.completionRate} %`, createVariationValue(scopedMetric.completionRate, previousMetric?.completionRate, ' points de %')],
-      ['target', 'Fiabilité', `${reliability} %`, createVariationValue(reliability, previousReliability, ' points de %')],
-      ['quality', 'Qualité', `${quality} %`, createVariationValue(quality, previousQuality, ' points de %')],
-      ['blocked', 'Blocage', `${blockageRate} %`, createVariationValue(blockageRate, previousBlockageRate, ' points de %', true)],
+      ['percentage', 'Complétion', `${scopedMetric.completionRate} %`, variation('completionRate', scopedMetric.completionRate, previousMetric?.completionRate)],
+      ['target', 'Fiabilité', `${reliability} %`, variation('reliabilityRate', reliability, previousReliability)],
+      ['quality', 'Qualité', `${quality} %`, variation('qualityRate', quality, previousQuality)],
+      ['blocked', 'Blocage', `${blockageRate} %`, variation('blockageRate', blockageRate, previousBlockageRate, true)],
     ];
 
-    return `<section class="analysis-variations-section"><div class="analysis-section-title"><div><span>Évolution</span><h3>Par rapport au sprint précédent</h3></div><p>${selectedSprint.id} comparé à ${previousLabel}, sur le même périmètre.</p></div><div class="analysis-variations-grid">${variations.map(([iconName, label, value, variation]) => `<article><span class="analysis-variation-icon">${icon(iconName)}</span><div><small>${label}</small><strong>${value}</strong></div>${variation}</article>`).join('')}</div></section>`;
+    const title = usesSqlHistory ? 'Par rapport à la mesure précédente' : 'Par rapport au sprint précédent';
+    return `<section class="analysis-variations-section"><div class="analysis-section-title"><div><span>Évolution</span><h3>${title}</h3></div><p>${selectedSprint.id} comparé à ${previousLabel}, sur le même périmètre.</p></div><div class="analysis-variations-grid">${variations.map(([iconName, label, value, variationMarkup]) => `<article><span class="analysis-variation-icon">${icon(iconName)}</span><div><small>${label}</small><strong>${value}</strong></div>${variationMarkup}</article>`).join('')}</div></section>`;
   }
 
   function createRiskExplanation(metrics, scopedMetric) {
@@ -522,6 +564,9 @@
     const riskCount = metrics.criticalBugs.length + metrics.blockedTickets.length + metrics.overloadedMembers.length + metrics.failedChecks.length;
     const riskLabel = metrics.forecast.value;
     const riskTone = metrics.forecast.tone === 'danger' ? 'critical' : metrics.forecast.tone === 'warning' ? 'warning' : 'stable';
+    const teamCapacityAvailable = data.capabilities?.teamCapacity !== false;
+    const githubAvailable = data.capabilities?.github !== false;
+    const githubChecksAvailable = githubAvailable && data.capabilities?.githubChecks !== false;
 
     document.getElementById('page-content').innerHTML = `
       <section class="module-page analysis-page page-enter">
@@ -531,12 +576,12 @@
 
         <div class="analysis-risk-summary">
           <article class="analysis-risk-lead"><span>${context.platform === 'All' ? 'Risque global du sprint' : `Risque du périmètre ${context.platform}`}</span><strong class="${riskTone}">${riskLabel}</strong><p>${riskCount} signal${riskCount === 1 ? '' : 'aux'} requiert${riskCount === 1 ? '' : 'ent'} une action.</p><button type="button" id="toggle-risk-explanation" aria-expanded="${state.riskExplanationOpen}">${icon('info')} ${state.riskExplanationOpen ? 'Masquer le calcul' : 'Comprendre le calcul'}</button></article>
-          <div class="analysis-risk-facts"><button type="button" data-analysis-alert="blocked" title="Tickets immobilisés par une dépendance ou une décision non résolue."><span>${icon('blocked')}</span><small>Tickets bloqués</small><strong>${metrics.blockedTickets.length}</strong><em>Voir les tickets</em></button><button type="button" data-analysis-alert="bugs" title="Anomalies critiques encore ouvertes sur le périmètre sélectionné."><span>${icon('bug')}</span><small>Bugs critiques</small><strong>${metrics.criticalBugs.length}</strong><em>Voir les tickets liés</em></button><button type="button" data-analysis-alert="overload" title="Membres dont la charge planifiée dépasse leur capacité disponible."><span>${icon('users')}</span><small>Surcharges</small><strong>${isHistorical ? '—' : metrics.overloadedMembers.length}</strong><em>Voir les tickets liés</em></button><button type="button" data-analysis-alert="checks" title="Pull requests dont les contrôles automatiques ne sont pas validés."><span>${icon('pullRequest')}</span><small>Contrôles en échec</small><strong>${isHistorical ? '—' : metrics.failedChecks.length}</strong><em>Voir les éléments</em></button></div>
+          <div class="analysis-risk-facts"><button type="button" data-analysis-alert="blocked" title="Tickets immobilisés par une dépendance ou une décision non résolue."><span>${icon('blocked')}</span><small>Tickets bloqués</small><strong>${metrics.blockedTickets.length}</strong><em>Voir les tickets</em></button><button type="button" data-analysis-alert="bugs" title="Anomalies critiques encore ouvertes sur le périmètre sélectionné."><span>${icon('bug')}</span><small>Bugs critiques</small><strong>${metrics.criticalBugs.length}</strong><em>Voir les tickets liés</em></button><button type="button" data-analysis-alert="overload" title="Membres dont la charge planifiée dépasse leur capacité disponible." ${teamCapacityAvailable ? '' : 'disabled'}><span>${icon('users')}</span><small>Surcharges</small><strong>${isHistorical || !teamCapacityAvailable ? '—' : metrics.overloadedMembers.length}</strong><em>${teamCapacityAvailable ? 'Voir les tickets liés' : 'Capacité indisponible dans Jira'}</em></button><button type="button" data-analysis-alert="checks" title="Pull requests dont les contrôles automatiques ne sont pas validés." ${githubChecksAvailable ? '' : 'disabled'}><span>${icon('pullRequest')}</span><small>Contrôles en échec</small><strong>${isHistorical || !githubChecksAvailable ? '—' : metrics.failedChecks.length}</strong><em>${githubChecksAvailable ? 'Voir les éléments' : 'Contrôles GitHub indisponibles'}</em></button></div>
         </div>
 
         ${createRiskExplanation(metrics, scopedMetric)}
 
-        ${createSprintVariations(selectedSprint, previousSprint, scopedMetric, previousMetric)}
+        ${createSprintVariations(selectedSprint, previousSprint, scopedMetric, previousMetric, data)}
 
         ${createPlatformInsights(metrics, context.platform)}
 

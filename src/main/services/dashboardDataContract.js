@@ -2,6 +2,7 @@ const COLLECTION_KEYS = Object.freeze([
   'epics',
   'sprints',
   'tickets',
+  'assignees',
   'developers',
   'testers',
   'pullRequests',
@@ -18,6 +19,13 @@ function normalizeDashboardData(value) {
   }
 
   const normalized = {
+    source: value.source || 'mock',
+    project: value.project && typeof value.project === 'object' ? { ...value.project } : null,
+    sources: value.sources && typeof value.sources === 'object' ? { ...value.sources } : {},
+    capabilities: value.capabilities && typeof value.capabilities === 'object' ? { ...value.capabilities } : {},
+    githubActivity: value.githubActivity && typeof value.githubActivity === 'object'
+      ? { ...value.githubActivity }
+      : {},
     currentSprint: value.currentSprint && typeof value.currentSprint === 'object'
       ? { ...value.currentSprint }
       : null,
