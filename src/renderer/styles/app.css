@@ -26,6 +26,10 @@
   --font-badge: 9px;
   --font-button: 11px;
   --font-kpi-value: 27px;
+  --sidebar-background: #ffffff;
+  --sidebar-surface: #f7f9f5;
+  --sidebar-text: #111111;
+  --sidebar-muted: #6b7280;
 }
 
 * { box-sizing: border-box; }
@@ -398,15 +402,23 @@ button { color: inherit; }
 }
 
 .react-sidebar {
+  --sidebar-inline-padding: 14px;
   min-width: 0;
   display: flex;
   flex-direction: column;
   padding: 20px 14px 14px;
-  border-right: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--sidebar-background);
+  color: var(--sidebar-text);
 }
 
-.react-brand { padding: 4px 8px 24px; }
+.react-brand {
+  margin: 0 2px 20px;
+  padding: 8px 7px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.react-sidebar .react-brand strong { color: var(--sidebar-text); }
+.react-sidebar .react-brand span { color: var(--sidebar-muted); }
 
 .react-navigation {
   display: grid;
@@ -423,6 +435,8 @@ button { color: inherit; }
 }
 
 .react-navigation button {
+  position: relative;
+  isolation: isolate;
   width: 100%;
   min-height: 42px;
   display: flex;
@@ -430,28 +444,79 @@ button { color: inherit; }
   gap: 11px;
   padding: 0 12px;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: 14px;
   background: transparent;
   color: var(--muted);
   font-size: 13px;
   font-weight: 650;
   text-align: left;
   cursor: pointer;
-  transition: color 150ms ease, background 150ms ease, border-color 150ms ease;
+  transition:
+    width 220ms ease,
+    background-color 220ms ease,
+    color 220ms ease,
+    border-color 220ms ease,
+    transform 220ms ease;
 }
 
-.react-navigation button:hover {
+.react-navigation button::before,
+.react-navigation button::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  z-index: 0;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.react-navigation button::before {
+  top: -14px;
+  border-radius: 0 0 14px 0;
+  box-shadow: 7px 7px 0 7px var(--background);
+}
+
+.react-navigation button::after {
+  bottom: -14px;
+  border-radius: 0 14px 0 0;
+  box-shadow: 7px -7px 0 7px var(--background);
+}
+
+.react-navigation button:hover:not(.active) {
+  background: rgba(100, 195, 9, 0.07);
   color: var(--text);
-  background: #f7f9f5;
+  transform: translateX(2px);
 }
 
 .react-navigation button.active {
-  border-color: #d9ecc8;
-  background: var(--accent-soft);
+  z-index: 2;
+  width: calc(100% + var(--sidebar-inline-padding));
+  border-color: transparent;
+  border-radius: 14px 0 0 14px;
+  background: var(--background);
   color: #397708;
+  transform: translateX(2px);
 }
 
-.react-navigation svg { flex: 0 0 auto; }
+.react-navigation button.active::before,
+.react-navigation button.active::after {
+  opacity: 1;
+}
+
+.react-navigation button:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+
+.react-navigation svg {
+  flex: 0 0 auto;
+  transition: color 220ms ease, transform 220ms ease;
+}
+
+.react-navigation button:hover svg,
+.react-navigation button.active svg { transform: scale(1.05); }
 
 .react-sidebar footer {
   display: flex;
@@ -462,6 +527,13 @@ button { color: inherit; }
   border-top: 1px solid var(--border);
   color: var(--subtle);
   font-size: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-navigation button,
+  .react-navigation button::before,
+  .react-navigation button::after,
+  .react-navigation svg { transition: none; }
 }
 
 .react-main-area {
@@ -613,7 +685,7 @@ button { color: inherit; }
 
 @media (max-width: 900px) {
   .react-app-shell { grid-template-columns: 82px minmax(0, 1fr); }
-  .react-sidebar { padding-inline: 11px; }
+  .react-sidebar { --sidebar-inline-padding: 11px; padding-inline: 11px; }
   .react-brand { justify-content: center; padding-inline: 0; }
   .react-brand div,
   .react-navigation > p,
