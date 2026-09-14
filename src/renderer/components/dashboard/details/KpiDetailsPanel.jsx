@@ -1,0 +1,42 @@
+import { useEffect, useRef } from 'react';
+import AppIcon from '../../AppIcon';
+import KpiVariation from '../KpiVariation';
+
+function KpiDetailsPanel({ card, onClose }) {
+  const closeRef = useRef(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
+
+  return (
+    <div className="react-kpi-details-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="react-kpi-details" role="dialog" aria-modal="true" aria-labelledby="react-kpi-details-title">
+        <header>
+          <div><span className={`react-kpi-card__icon react-kpi-card__icon--${card.tone}`}><AppIcon name={card.icon} size={18} /></span><strong>Lecture de l’indicateur</strong></div>
+          <button ref={closeRef} type="button" aria-label="Fermer" onClick={onClose}><AppIcon name="close" size={18} /></button>
+        </header>
+        <div className="react-kpi-details__content">
+          <div className="react-kpi-details__value">
+            <span id="react-kpi-details-title">{card.label}</span>
+            <strong>{card.value}{card.unit && <small> {card.unit}</small>}</strong>
+            <i className={`react-kpi-status react-kpi-status--${card.details.state.tone}`}>{card.details.state.label}</i>
+            <KpiVariation variation={card.variation} />
+          </div>
+          <p className="react-kpi-details__explanation">{card.details.explanation}</p>
+          <dl>{card.details.facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          <section><AppIcon name="lightbulb" size={18} /><div><strong>Cause principale</strong><p>{card.details.cause}</p></div></section>
+          <section><AppIcon name="info" size={18} /><div><strong>Méthode de calcul</strong><p>{card.details.formula}</p></div></section>
+          <section className="action"><AppIcon name="target" size={18} /><div><strong>Décision recommandée</strong><p>{card.details.action}</p></div></section>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default KpiDetailsPanel;

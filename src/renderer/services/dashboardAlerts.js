@@ -1,0 +1,200 @@
+function getPerformanceService() {
+  const service = globalThis.PerformanceKpiService;
+  if (!service?.classifyCompletion || !service?.calculateDeliveryForecast) {
+    throw new Error('Le service KPI partagé est indisponible.');
+  }
+  return service;
+}
+
+function toAlertTone(status) {
+  return status?.tone === 'danger' ? 'critical' : 'warning';
+}
+
+function createAlert(value) {
+  return Object.freeze(value);
+}
+
+function matchesDashboardContext(item, data, metrics, scope) {
+  if (scope !== 'All' && item.platform !== scope) return false;
+  const selectedEpic = metrics.selectedEpic;
+  const itemEpic = item.epicId || item.epicKey || null;
+  const epicMatches = itemEpic
+    ? [selectedEpic?.id, selectedEpic?.key].map(String).includes(String(itemEpic))
+    : data.source !== 'jira';
+  const selectedSprintIds = new Set(metrics.selectedSprints.map((sprint) => String(sprint.id)));
+  const linkedSprints = Array.isArray(item.sprintIds)
+    ? item.sprintIds.map(String)
+    : item.sprintId ? [String(item.sprintId)] : [];
+  return epicMatches && (!linkedSprints.length || linkedSprints.some((id) => selectedSprintIds.has(id)));
+}
+
+function buildDashboardAlerts(data, metrics, context) {
+  const service = getPerformanceService();
+  const { kpis, isCurrentSprint, daysRemaining } = metrics;
+  const scope = context.scope || 'All';
+  const scopeLabel = scope === 'All' ? 'Global' : scope;
+  const blockageRate = service.calculateBlockage(kpis.ticketsBlocked, kpis.totalTickets);
+  const qualityRate = service.calculateQuality(kpis.openBugs, kpis.totalTickets);
+  const reliabilityRate = service.calculateDeliveryReliability(kpis);
+  const completionStatus = service.classifyCompletion(kpis.completionRate);
+  const blockageStatus = service.classifyBlockage(blockageRate);
+  const qualityStatus = service.classifyQuality(qualityRate);
+  const reliabilityStatus = service.classifyHealthScore(reliabilityRate);
+  const forecast = service.calculateDeliveryForecast(kpis, { isActive: isCurrentSprint, daysRemaining });
+  const contextualTickets = (data.tickets || []).filter((ticket) => matchesDashboardContext(ticket, data, metrics, scope));
+  const contextualBugs = (data.bugs || []).filter((bug) => (
+    matchesDashboardContext(bug, data, metrics, scope) && bug.status !== 'Closed'
+  ));
+  const blockedTicket = isCurrentSprint
+    ? contextualTickets.find((ticket) => ticket.status === 'Blocked')
+    : null;
+  const criticalBug = isCurrentSprint
+    ? contextualBugs.find((bug) => bug.severity === 'Critical')
+    : null;
+  const priorityBug = criticalBug || (isCurrentSprint ? contextualBugs[0] : null);
+  const alerts = [];
+
+  if (forecast.tone !== 'positive') {
+    alerts.push(createAlert({
+      id: 'risk',
+      priority: 95,
+      tone: toAlertTone(forecast),
+      toneLabel: forecast.label || forecast.value,
+      iconName: 'clock',
+      reference: `Score ${forecast.riskScore} / 8`,
+      title: `Trajectoire ${String(forecast.value).toLowerCase()}`,
+      owner: 'Responsable projet',
+      deadline: forecast.riskScore >= 4 ? 'Immédiatement' : 'Suivi quotidien',
+      scope: scopeLabel,
+      cause: kpis.criticalBugs
+        ? 'La présence d’un bug critique augmente fortement le risque.'
+        : kpis.ticketsBlocked
+          ? 'Les tickets bloqués constituent le principal facteur de risque.'
+          : completionStatus.key !== 'healthy'
+            ? 'La complétion reste sous l’objectif configuré.'
+            : 'L’échéance approche alors que des points restent à livrer.',
+      impact: `${kpis.remainingStoryPoints} points restent à livrer sur le périmètre actif.`,
+      action: forecast.riskScore >= 4
+        ? 'Arbitrer immédiatement les blocages et réduire le périmètre non essentiel.'
+        : 'Contrôler quotidiennement la trajectoire et sécuriser les validations.',
+    }));
+  }
+
+  if (kpis.ticketsBlocked > 0) {
+    alerts.push(createAlert({
+      id: `blocked-${blockedTicket?.id || metrics.selectedSprints[0]?.id || 'scope'}`,
+      priority: 90,
+      tone: toAlertTone(blockageStatus),
+      toneLabel: blockageStatus.label,
+      iconName: 'blocked',
+      reference: blockedTicket?.id || `${kpis.ticketsBlocked} blocage${kpis.ticketsBlocked > 1 ? 's' : ''}`,
+      title: blockedTicket?.title || `${kpis.ticketsBlocked} ticket${kpis.ticketsBlocked > 1 ? 's' : ''} à débloquer`,
+      owner: blockedTicket?.assignee || 'Équipe projet',
+      deadline: blockageStatus.key === 'critical' ? 'Aujourd’hui' : 'Avant clôture',
+      scope: scopeLabel,
+      cause: blockedTicket?.description || 'Une dépendance ou une décision externe empêche la progression du périmètre.',
+      impact: `${kpis.ticketsBlocked} ticket${kpis.ticketsBlocked > 1 ? 's sont immobilisés' : ' est immobilisé'} et ${kpis.remainingStoryPoints} points restent à livrer.`,
+      action: 'Nommer un responsable, confirmer la prochaine action et fixer une échéance de résolution.',
+    }));
+  }
+
+  if (kpis.openBugs > 0 || qualityStatus.key !== 'stable') {
+    alerts.push(createAlert({
+      id: `quality-${priorityBug?.id || metrics.selectedSprints[0]?.id || 'scope'}`,
+      priority: 80,
+      tone: criticalBug ? 'critical' : toAlertTone(qualityStatus),
+      toneLabel: criticalBug ? 'Critique' : qualityStatus.label,
+      iconName: 'bug',
+      reference: priorityBug?.id || `${kpis.openBugs} bug${kpis.openBugs > 1 ? 's' : ''}`,
+      title: priorityBug?.title || `Qualité du sprint à ${qualityRate} %`,
+      owner: priorityBug?.assignee || 'Équipe QA',
+      deadline: criticalBug || qualityStatus.key === 'critical' ? 'Aujourd’hui' : 'Avant clôture',
+      scope: scopeLabel,
+      cause: priorityBug?.description || `${kpis.openBugs} anomalie${kpis.openBugs > 1 ? 's restent ouvertes' : ' reste ouverte'} sur le périmètre.`,
+      impact: criticalBug
+        ? 'Une anomalie critique peut empêcher ou fragiliser la livraison.'
+        : `Le taux de qualité est actuellement de ${qualityRate} %.`,
+      action: priorityBug?.recommendation || (kpis.criticalBugs
+        ? 'Traiter les anomalies critiques avant toute nouvelle livraison.'
+        : 'Planifier les corrections selon leur impact métier.'),
+    }));
+  }
+
+  if (reliabilityStatus.key !== 'stable') {
+    const drivers = [
+      ['complétion', kpis.completionRate],
+      ['fluidité', 100 - blockageRate],
+      ['qualité', qualityRate],
+    ].sort((left, right) => left[1] - right[1]);
+    alerts.push(createAlert({
+      id: 'reliability',
+      priority: 70,
+      tone: toAlertTone(reliabilityStatus),
+      toneLabel: reliabilityStatus.label,
+      iconName: 'target',
+      reference: `${reliabilityRate} % de fiabilité`,
+      title: 'Fiabilité de livraison insuffisante',
+      owner: 'Responsable projet',
+      deadline: reliabilityStatus.key === 'critical' ? 'Aujourd’hui' : 'Prochain point de suivi',
+      scope: scopeLabel,
+      cause: `Le facteur le plus faible est la ${drivers[0][0]} à ${drivers[0][1]} %.`,
+      impact: 'La capacité à tenir les engagements du sprint devient moins prévisible.',
+      action: `Améliorer prioritairement la ${drivers[0][0]} avant d’augmenter le périmètre.`,
+    }));
+  }
+
+  if (completionStatus.key !== 'healthy') {
+    alerts.push(createAlert({
+      id: 'completion',
+      priority: 60,
+      tone: toAlertTone(completionStatus),
+      toneLabel: completionStatus.label,
+      iconName: 'percentage',
+      reference: `${kpis.completionRate} % de complétion`,
+      title: 'Objectif de complétion non atteint',
+      owner: 'Équipe projet',
+      deadline: isCurrentSprint ? 'Avant clôture' : 'À analyser',
+      scope: scopeLabel,
+      cause: `${kpis.remainingStoryPoints} points restent à livrer sur le périmètre sélectionné.`,
+      impact: 'Le périmètre planifié risque de ne pas être entièrement livré.',
+      action: 'Prioriser les éléments les plus proches de Done et limiter l’ajout de nouveau périmètre.',
+    }));
+  }
+
+  if (isCurrentSprint) {
+    const team = [...(data.developers || []), ...(data.testers || [])];
+    const pendingReviews = (data.pullRequests || []).filter((pullRequest) => {
+      if (pullRequest.status === 'Merged') return false;
+      if (scope === 'All') return true;
+      const member = team.find((item) => item.name === pullRequest.author || item.username === pullRequest.author);
+      return member?.teamPlatforms?.includes(scope);
+    });
+    if (pendingReviews.length) {
+      const pullRequest = pendingReviews[0];
+      alerts.push(createAlert({
+        id: `review-${pullRequest.id}`,
+        priority: 50,
+        tone: 'warning',
+        toneLabel: 'À surveiller',
+        iconName: 'pullRequest',
+        reference: `Pull Request (PR) #${pullRequest.id}`,
+        title: pullRequest.title,
+        owner: pullRequest.author,
+        deadline: 'Sous 24 h',
+        scope: scopeLabel,
+        cause: `${pendingReviews.length} Pull Request${pendingReviews.length > 1 ? 's attendent' : ' attend'} encore une validation.`,
+        impact: 'Une revue tardive peut décaler la fusion, les tests et la livraison.',
+        action: `Prioriser la revue par ${pullRequest.reviewers?.[0] || 'un membre disponible'} et statuer sur les contrôles en attente.`,
+      }));
+    }
+  }
+
+  return Object.freeze(alerts
+    .sort((left, right) => {
+      const toneWeight = (tone) => (tone === 'critical' ? 1000 : 0);
+      return (toneWeight(right.tone) + right.priority) - (toneWeight(left.tone) + left.priority);
+    })
+    .slice(0, 3));
+}
+
+export { buildDashboardAlerts };

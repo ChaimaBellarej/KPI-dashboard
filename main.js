@@ -75,7 +75,7 @@ function createMainWindow() {
     mainWindow.setIcon(windowIcon);
   }
 
-  mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
+  mainWindow.loadFile(path.join(__dirname, 'dist-renderer', 'index.html'));
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();

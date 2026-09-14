@@ -1,12 +1,12 @@
 # Com&Dev KPI
 
-Application desktop Electron de pilotage des sprints et des équipes projet. Cette première version fonctionne exclusivement avec des données fictives réalistes et ne nécessite aucun accès externe.
+Application desktop Electron de pilotage des sprints et des équipes projet. L’application propose un mode de démonstration avec des données fictives et un mode réel connecté à Jira, GitHub et SQL Server.
 
 ## Technologies
 
 - Electron.js et Node.js pour l’application desktop ;
-- HTML, CSS et JavaScript vanilla pour l’interface ;
-- aucun framework frontend, CDN ou dépendance CSS externe.
+- React et Vite pour l’interface ;
+- CSS local, sans framework CSS ni CDN.
 
 ## Installation et lancement
 
@@ -56,19 +56,18 @@ sur `main`. Les installateurs sont disponibles pendant 30 jours dans l’onglet
 ├── main.js                         Processus principal Electron
 ├── preload.js                      Pont IPC sécurisé
 ├── package.json                    Configuration et scripts npm
+├── dist-renderer/                  Interface React compilée par Vite
 └── src/
-    ├── index.html                  Structure de l’interface
-    ├── styles/style.css            Design responsive Com&Dev
-    ├── scripts/navigation.js       Navigation sans rechargement
-    ├── scripts/renderer.js         Rendu et interactions du dashboard
-    └── services/
-        ├── fakeDataService.js      Jeu de données fictives
-        └── sprintKpiService.js     Calcul des indicateurs du sprint
+    ├── renderer/                   Pages, composants et styles React
+    ├── main/                       Providers, services, IPC et accès SQL privés
+    ├── shared/                     Calculateurs partagés renderer/main
+    ├── services/                   Services KPI utilisés par React et les mocks
+    └── assets/                     Logo et icônes de l’application
 ```
 
 ## Données disponibles
 
-`FakeDataService` fournit un sprint, des tickets, des développeurs, des testeurs QA, des commits, des pull requests, des bugs et un historique de vélocité. `SprintKpiService` calcule automatiquement les points, le taux de complétion, la vélocité et les nombres de tickets par statut.
+Avec `USE_MOCK_DATA=true`, `FakeDataService` fournit les données de démonstration. Avec `USE_MOCK_DATA=false`, le processus principal agrège Jira et GitHub ; SQL Server conserve l’authentification, les seuils KPI, les snapshots et l’historique.
 
 ## Sécurité Electron
 
@@ -79,6 +78,6 @@ sur `main`. Les installateurs sont disponibles pendant 30 jours dans l’onglet
 - politique CSP locale stricte ;
 - aucun accès direct à Node.js depuis l’interface.
 
-## Intégrations futures
+## Intégrations
 
-Cette version n’appelle ni Jira ni GitHub, ne contient aucun token et ne se connecte pas à SQL Server Express. Ces intégrations seront ajoutées ultérieurement derrière des services dédiés, sans exposer les secrets au renderer.
+Les connexions Jira, GitHub et SQL Server sont exécutées exclusivement dans le processus principal. Leur configuration reste dans le fichier local `.env`, ignoré par Git, et n’est jamais exposée à React.

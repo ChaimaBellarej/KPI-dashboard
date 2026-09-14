@@ -11,6 +11,16 @@
     reliability: Object.freeze({ stableAt: 85, criticalBelow: 70 }),
     quality: Object.freeze({ targetAt: 95, riskBelow: 85 }),
   });
+  const BOUNDS = Object.freeze({
+    'completion.riskBelow': Object.freeze({ min: 1, max: 99 }),
+    'completion.targetAt': Object.freeze({ min: 1, max: 100 }),
+    'blockage.criticalAbove': Object.freeze({ min: 0, max: 100 }),
+    'reliability.criticalBelow': Object.freeze({ min: 0, max: 99 }),
+    'reliability.stableAt': Object.freeze({ min: 1, max: 100 }),
+    'quality.riskBelow': Object.freeze({ min: 0, max: 99 }),
+    'quality.targetAt': Object.freeze({ min: 1, max: 100 }),
+    'load.overloadedAbove': Object.freeze({ min: 50, max: 200 }),
+  });
 
   function clone(value = DEFAULTS) {
     return {
@@ -29,16 +39,16 @@
       return Number.isFinite(parsed) && parsed >= min && parsed <= max ? Math.round(parsed) : fallback;
     };
     const thresholds = clone(DEFAULTS);
-    thresholds.completion.riskBelow = numberInRange(value.completion?.riskBelow, DEFAULTS.completion.riskBelow, 1, 99);
-    thresholds.completion.targetAt = numberInRange(value.completion?.targetAt, DEFAULTS.completion.targetAt, 1, 100);
-    thresholds.blockage.criticalAbove = numberInRange(value.blockage?.criticalAbove, DEFAULTS.blockage.criticalAbove, 0, 100);
-    thresholds.load.overloadedAbove = numberInRange(value.load?.overloadedAbove, DEFAULTS.load.overloadedAbove, 50, 200);
+    thresholds.completion.riskBelow = numberInRange(value.completion?.riskBelow, DEFAULTS.completion.riskBelow, BOUNDS['completion.riskBelow'].min, BOUNDS['completion.riskBelow'].max);
+    thresholds.completion.targetAt = numberInRange(value.completion?.targetAt, DEFAULTS.completion.targetAt, BOUNDS['completion.targetAt'].min, BOUNDS['completion.targetAt'].max);
+    thresholds.blockage.criticalAbove = numberInRange(value.blockage?.criticalAbove, DEFAULTS.blockage.criticalAbove, BOUNDS['blockage.criticalAbove'].min, BOUNDS['blockage.criticalAbove'].max);
+    thresholds.load.overloadedAbove = numberInRange(value.load?.overloadedAbove, DEFAULTS.load.overloadedAbove, BOUNDS['load.overloadedAbove'].min, BOUNDS['load.overloadedAbove'].max);
     thresholds.load.highAt = Math.min(DEFAULTS.load.highAt, thresholds.load.overloadedAbove);
     thresholds.load.balancedAt = Math.min(DEFAULTS.load.balancedAt, thresholds.load.highAt);
-    thresholds.reliability.stableAt = numberInRange(value.reliability?.stableAt, DEFAULTS.reliability.stableAt, 1, 100);
-    thresholds.reliability.criticalBelow = numberInRange(value.reliability?.criticalBelow, DEFAULTS.reliability.criticalBelow, 0, 99);
-    thresholds.quality.targetAt = numberInRange(value.quality?.targetAt, DEFAULTS.quality.targetAt, 1, 100);
-    thresholds.quality.riskBelow = numberInRange(value.quality?.riskBelow, DEFAULTS.quality.riskBelow, 0, 99);
+    thresholds.reliability.stableAt = numberInRange(value.reliability?.stableAt, DEFAULTS.reliability.stableAt, BOUNDS['reliability.stableAt'].min, BOUNDS['reliability.stableAt'].max);
+    thresholds.reliability.criticalBelow = numberInRange(value.reliability?.criticalBelow, DEFAULTS.reliability.criticalBelow, BOUNDS['reliability.criticalBelow'].min, BOUNDS['reliability.criticalBelow'].max);
+    thresholds.quality.targetAt = numberInRange(value.quality?.targetAt, DEFAULTS.quality.targetAt, BOUNDS['quality.targetAt'].min, BOUNDS['quality.targetAt'].max);
+    thresholds.quality.riskBelow = numberInRange(value.quality?.riskBelow, DEFAULTS.quality.riskBelow, BOUNDS['quality.riskBelow'].min, BOUNDS['quality.riskBelow'].max);
     if (thresholds.completion.targetAt <= thresholds.completion.riskBelow) {
       thresholds.completion.targetAt = Math.min(100, thresholds.completion.riskBelow + 1);
     }
@@ -49,6 +59,27 @@
       thresholds.quality.targetAt = Math.min(100, thresholds.quality.riskBelow + 1);
     }
     return thresholds;
+  }
+
+  function validate(value = {}) {
+    const errors = {};
+    const read = (path) => path.split('.').reduce((current, key) => current?.[key], value);
+    Object.entries(BOUNDS).forEach(([path, bounds]) => {
+      const candidate = read(path);
+      const parsed = Number(candidate);
+      if (candidate === '' || candidate === null || candidate === undefined || !Number.isInteger(parsed)
+        || parsed < bounds.min || parsed > bounds.max) {
+        errors[path] = `Saisissez un entier compris entre ${bounds.min} et ${bounds.max}.`;
+      }
+    });
+    const relation = (targetPath, riskPath, message) => {
+      if (errors[targetPath] || errors[riskPath]) return;
+      if (Number(read(targetPath)) <= Number(read(riskPath))) errors[targetPath] = message;
+    };
+    relation('completion.targetAt', 'completion.riskBelow', 'L’objectif doit être supérieur au seuil minimal.');
+    relation('reliability.stableAt', 'reliability.criticalBelow', 'L’objectif doit être supérieur au seuil critique.');
+    relation('quality.targetAt', 'quality.riskBelow', 'L’objectif doit être supérieur au seuil critique.');
+    return Object.freeze({ valid: Object.keys(errors).length === 0, errors: Object.freeze(errors) });
   }
 
   function merge(current, partial = {}) {
@@ -97,5 +128,5 @@
     });
   }
 
-  return Object.freeze({ DEFAULTS, clone, sanitize, merge, toPersistenceValues, fromPersistenceValues });
+  return Object.freeze({ DEFAULTS, BOUNDS, clone, sanitize, validate, merge, toPersistenceValues, fromPersistenceValues });
 }));

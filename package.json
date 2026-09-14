@@ -4,8 +4,10 @@
   "description": "Tableau de bord desktop de pilotage des sprints et des équipes Com&Dev",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "dev": "electron . --dev",
+    "start": "npm run renderer:build && electron .",
+    "dev": "npm run renderer:build && electron . --dev",
+    "renderer:dev": "vite",
+    "renderer:build": "vite build",
     "jira:test": "electron . --test-jira",
     "github:test": "electron . --test-github",
     "jira-github:test": "electron . --test-jira-github",
@@ -17,11 +19,11 @@
     "auth:test": "electron . --test-auth",
     "burndown:test": "electron . --test-burndown",
     "admin:create": "node src/main/cli/createAdmin.js",
-    "build": "electron-builder --win nsis",
-    "build:win": "electron-builder --win nsis",
+    "build": "npm run renderer:build && electron-builder --win nsis",
+    "build:win": "npm run renderer:build && electron-builder --win nsis",
     "build:mac": "npm run build:mac:x64 && npm run build:mac:arm64",
-    "build:mac:x64": "electron-builder --mac dmg --x64 --publish never",
-    "build:mac:arm64": "electron-builder --mac dmg --arm64 --publish never",
+    "build:mac:x64": "npm run renderer:build && electron-builder --mac dmg --x64 --publish never",
+    "build:mac:arm64": "npm run renderer:build && electron-builder --mac dmg --arm64 --publish never",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
@@ -29,8 +31,10 @@
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
+    "@vitejs/plugin-react": "^6.1.1",
     "electron": "^43.3.0",
-    "electron-builder": "^26.15.3"
+    "electron-builder": "^26.15.3",
+    "vite": "^8.3.0"
   },
   "build": {
     "appId": "com.comanddev.kpidashboard",
@@ -42,7 +46,9 @@
     "files": [
       "main.js",
       "preload.js",
+      "dist-renderer/**/*",
       "src/**/*",
+      "!src/renderer/**/*",
       "package.json",
       "!**/*.map",
       "!**/*.log",
@@ -85,6 +91,8 @@
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "msnodesqlv8": "^5.3.0",
-    "mssql": "^12.7.1"
+    "mssql": "^12.7.1",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
   }
 }
