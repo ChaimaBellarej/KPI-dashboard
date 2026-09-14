@@ -47,6 +47,8 @@ function DashboardPage() {
     cards = buildDashboardKpis(metrics, variations);
   }
 
+  const visualContextKey = `${filters.context.epicId || ''}|${filters.context.sprintIds.join(',')}|${filters.context.scope}|${refreshState.synchronizedAt || ''}`;
+
   if (loading) return <DashboardLoading />;
   if (error) return <DashboardError message={error} onRetry={reload} />;
   if (!data || !data.epics.length || !data.sprints.length) return <DashboardEmpty onRetry={reload} />;
@@ -54,7 +56,7 @@ function DashboardPage() {
     return <DashboardError message="Les données reçues ne peuvent pas être résumées avec les filtres actifs." onRetry={reload} />;
   }
   return (
-    <section className="react-dashboard-page">
+    <section className="react-dashboard-page animate-page-enter">
       <DashboardFilters
         epics={data.epics}
         sprints={filters.availableSprints}
@@ -77,9 +79,9 @@ function DashboardPage() {
         synchronizedAt={refreshState.synchronizedAt}
       />
       {thresholdState.loading
-        ? <DashboardLoading />
-        : <KpiGrid cards={cards} />}
-      <DashboardCharts charts={charts} burndown={historyState} />
+        ? <DashboardLoading compact />
+        : <KpiGrid cards={cards} refreshing={refreshState.refreshing} animationKey={visualContextKey} />}
+      <DashboardCharts charts={charts} burndown={historyState} animationKey={visualContextKey} />
       {!thresholdState.loading && <DashboardAlerts alerts={alerts} />}
     </section>
   );

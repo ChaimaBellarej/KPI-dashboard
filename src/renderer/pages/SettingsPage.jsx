@@ -34,7 +34,7 @@ function SettingsPage() {
   if (error) return <section className="react-settings-state" role="alert"><div><h2>Paramètres indisponibles</h2><p>{error}</p></div><button type="button" onClick={reload}>Réessayer</button></section>;
 
   return (
-    <section className="react-settings-page">
+    <section className="react-settings-page animate-page-enter">
       <header className="react-settings-banner"><div><span>Configuration</span><h1>Seuils de pilotage</h1><p>Adaptez les règles qui qualifient la santé du sprint et la charge de l’équipe.</p></div><span><AppIcon name="sliders" size={21} /></span></header>
       <div className="react-settings-layout"><ThresholdForm settings={settings} /><RulesSummary thresholds={settings.saved} persistence={settings.persistence} /></div>
       <SettingsStatus status={settings.status} />

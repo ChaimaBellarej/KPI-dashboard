@@ -26,6 +26,18 @@
   --font-badge: 9px;
   --font-button: 11px;
   --font-kpi-value: 27px;
+  --z-sticky-filters: 20;
+  --z-header: 50;
+  --z-user-dropdown: 100;
+  --z-floating-status: 120;
+  --z-modal: 1000;
+  --radius-panel: 20px;
+  --radius-card: 16px;
+  --shadow-panel: 0 9px 30px rgba(17, 17, 17, 0.035);
+  --shadow-card-hover: 0 12px 28px rgba(42, 55, 31, 0.07);
+  --modal-backdrop-blur: 6px;
+  --app-header-height: 85px;
+  --sidebar-top-padding: 20px;
   --sidebar-background: #ffffff;
   --sidebar-surface: #f7f9f5;
   --sidebar-text: #111111;
@@ -334,12 +346,12 @@ button { color: inherit; }
 .react-alert-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: var(--z-modal);
   display: grid;
   place-items: center;
   padding: 24px;
   background: rgba(247, 249, 245, 0.68);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(var(--modal-backdrop-blur));
 }
 
 .react-alert-dialog {
@@ -406,12 +418,13 @@ button { color: inherit; }
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 20px 14px 14px;
+  padding: var(--sidebar-top-padding) 14px 14px;
   background: var(--sidebar-background);
   color: var(--sidebar-text);
 }
 
 .react-brand {
+  flex: 0 0 calc(var(--app-header-height) - var(--sidebar-top-padding));
   margin: 0 2px 20px;
   padding: 8px 7px 12px;
   border-bottom: 1px solid var(--border);
@@ -544,16 +557,18 @@ button { color: inherit; }
 }
 
 .react-topbar {
-  min-height: 96px;
+  position: relative;
+  height: var(--app-header-height);
+  min-height: var(--app-header-height);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 17px 30px;
+  padding: 8px 30px;
   border-bottom: 1px solid rgba(225, 229, 220, 0.88);
   background: rgba(247, 249, 245, 0.88);
   backdrop-filter: blur(16px);
-  z-index: 10;
+  z-index: var(--z-header);
 }
 
 .react-page-heading h1 {
@@ -565,6 +580,7 @@ button { color: inherit; }
 
 .react-user-area {
   position: relative;
+  z-index: var(--z-user-dropdown);
   flex: 0 0 auto;
 }
 
@@ -620,7 +636,7 @@ button { color: inherit; }
   border-radius: 17px;
   background: var(--surface);
   box-shadow: 0 20px 48px rgba(17, 17, 17, 0.13);
-  z-index: 30;
+  z-index: var(--z-user-dropdown);
 }
 
 .react-user-profile {
@@ -683,6 +699,14 @@ button { color: inherit; }
   padding: 26px 30px 34px;
 }
 
+.react-page-content:is(
+  .react-page-content--dashboard,
+  .react-page-content--team,
+  .react-page-content--analysis
+) {
+  padding-top: 10px;
+}
+
 @media (max-width: 900px) {
   .react-app-shell { grid-template-columns: 82px minmax(0, 1fr); }
   .react-sidebar { --sidebar-inline-padding: 11px; padding-inline: 11px; }
@@ -698,7 +722,7 @@ button { color: inherit; }
 @media (max-width: 700px) {
   .react-auth-screen { padding: 17px; }
   .react-auth-card { padding: 24px; border-radius: 20px; }
-  .react-topbar { min-height: 84px; padding: 13px 18px; }
+  .react-topbar { height: var(--app-header-height); min-height: var(--app-header-height); padding: 8px 18px; }
   .react-page-heading p,
   .react-user-copy { display: none; }
   .react-page-heading h1 { font-size: 19px; }
@@ -728,7 +752,7 @@ button { color: inherit; }
 .react-context-filter-panel {
   position: sticky;
   top: 0;
-  z-index: 40;
+  z-index: var(--z-sticky-filters);
   padding: 12px 16px;
   background: var(--surface);
   box-shadow: 0 10px 28px rgba(17, 17, 17, 0.07);
@@ -1306,12 +1330,12 @@ fieldset.react-context-filter-field > div {
 .react-kpi-details-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: var(--z-modal);
   display: grid;
   place-items: center;
   padding: 24px;
   background: rgba(247, 249, 245, 0.68);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(var(--modal-backdrop-blur));
 }
 
 .react-kpi-details {
@@ -1998,12 +2022,12 @@ fieldset.react-context-filter-field > div {
 .react-team-details-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: var(--z-modal);
   display: grid;
   place-items: center;
   padding: 24px;
   background: rgba(247, 249, 245, 0.68);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(var(--modal-backdrop-blur));
 }
 
 .react-team-details {
@@ -2348,7 +2372,7 @@ fieldset.react-context-filter-field > div {
 .react-settings-summary > section.error { background: #ffeded; color: #b64040; }
 .react-settings-summary > section > svg { flex: 0 0 auto; }
 .react-settings-summary > section p { margin: 0; font-size: var(--font-small); line-height: 1.5; }
-.react-settings-status { position: fixed; right: 24px; bottom: 22px; z-index: 1200; display: flex; align-items: center; gap: 8px; max-width: min(390px, calc(100vw - 32px)); padding: 11px 13px; border: 1px solid #cfe6be; border-radius: 11px; background: var(--surface); color: #285f04; box-shadow: 0 14px 36px rgba(30, 52, 18, 0.15); font-size: var(--font-secondary); font-weight: 700; }
+.react-settings-status { position: fixed; right: 24px; bottom: 22px; z-index: var(--z-floating-status); display: flex; align-items: center; gap: 8px; max-width: min(390px, calc(100vw - 32px)); padding: 11px 13px; border: 1px solid #cfe6be; border-radius: 11px; background: var(--surface); color: #285f04; box-shadow: 0 14px 36px rgba(30, 52, 18, 0.15); font-size: var(--font-secondary); font-weight: 700; }
 .react-settings-status--error { border-color: #efc3c3; color: #b64040; }
 .react-settings-status--neutral { border-color: var(--border); color: var(--muted); }
 .react-settings-state { min-height: 260px; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 28px; }
@@ -2380,4 +2404,366 @@ fieldset.react-context-filter-field > div {
   .react-settings-field__icon { width: 32px; height: 32px; }
   .react-settings-number { grid-column: 2; width: 78px; }
   .react-settings-form > footer > div { grid-template-columns: 1fr; }
+}
+
+/* Motion system */
+@keyframes react-page-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes react-card-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes react-backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes react-modal-enter {
+  from { opacity: 0; transform: translateY(4px) scale(0.975); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes react-soft-pulse {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+.animate-page-enter {
+  animation: react-page-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+:is(
+  .react-kpi-grid,
+  .react-dashboard-charts__grid,
+  .react-dashboard-alerts__list,
+  .react-team-summary,
+  .react-team-list__grid,
+  .react-analysis-risk-facts,
+  .react-analysis-variation-grid,
+  .react-analysis-platform-grid,
+  .react-analysis-recommendations > div:not(.react-analysis-unavailable)
+) > * {
+  animation: react-card-enter 210ms cubic-bezier(0.22, 1, 0.36, 1) var(--react-enter-delay, 20ms) backwards;
+}
+
+:is(
+  .react-kpi-grid,
+  .react-dashboard-charts__grid,
+  .react-dashboard-alerts__list,
+  .react-team-summary,
+  .react-team-list__grid,
+  .react-analysis-risk-facts,
+  .react-analysis-variation-grid,
+  .react-analysis-platform-grid,
+  .react-analysis-recommendations > div:not(.react-analysis-unavailable)
+) > :nth-child(2) { --react-enter-delay: 60ms; }
+
+:is(
+  .react-kpi-grid,
+  .react-dashboard-charts__grid,
+  .react-dashboard-alerts__list,
+  .react-team-summary,
+  .react-team-list__grid,
+  .react-analysis-risk-facts,
+  .react-analysis-variation-grid,
+  .react-analysis-platform-grid,
+  .react-analysis-recommendations > div:not(.react-analysis-unavailable)
+) > :nth-child(3) { --react-enter-delay: 100ms; }
+
+:is(
+  .react-kpi-grid,
+  .react-dashboard-charts__grid,
+  .react-dashboard-alerts__list,
+  .react-team-summary,
+  .react-team-list__grid,
+  .react-analysis-risk-facts,
+  .react-analysis-variation-grid,
+  .react-analysis-platform-grid,
+  .react-analysis-recommendations > div:not(.react-analysis-unavailable)
+) > :nth-child(4) { --react-enter-delay: 140ms; }
+
+:is(
+  .react-kpi-grid,
+  .react-dashboard-charts__grid,
+  .react-dashboard-alerts__list,
+  .react-team-summary,
+  .react-team-list__grid,
+  .react-analysis-risk-facts,
+  .react-analysis-variation-grid,
+  .react-analysis-platform-grid,
+  .react-analysis-recommendations > div:not(.react-analysis-unavailable)
+) > :nth-child(5) { --react-enter-delay: 180ms; }
+
+:is(
+  .react-kpi-grid,
+  .react-dashboard-charts__grid,
+  .react-dashboard-alerts__list,
+  .react-team-summary,
+  .react-team-list__grid,
+  .react-analysis-risk-facts,
+  .react-analysis-variation-grid,
+  .react-analysis-platform-grid,
+  .react-analysis-recommendations > div:not(.react-analysis-unavailable)
+) > :nth-child(n + 6) { --react-enter-delay: 220ms; }
+
+.react-kpi-details-backdrop,
+.react-team-details-backdrop,
+.react-alert-backdrop {
+  animation: react-backdrop-enter 180ms ease-out backwards;
+}
+
+.react-kpi-details,
+.react-team-details,
+.react-alert-dialog {
+  transform-origin: center;
+  animation: react-modal-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.react-team-member,
+.react-analysis-recommendation,
+.react-analysis-matrix__item,
+.react-alert-card {
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    box-shadow 200ms ease,
+    filter 200ms ease,
+    transform 200ms ease;
+}
+
+.react-team-member:hover,
+.react-analysis-recommendation:hover,
+.react-analysis-matrix__item:hover,
+.react-alert-card:hover {
+  transform: translateY(-2px);
+}
+
+.react-team-member:hover,
+.react-analysis-recommendation:hover {
+  box-shadow: 0 10px 24px rgba(25, 49, 12, 0.07);
+}
+
+button:not(:disabled):active {
+  transform: scale(0.98);
+  transition-duration: 80ms;
+}
+
+.react-context-filter-field,
+.react-context-filter-field select,
+.react-context-filter-sprints label > span,
+.react-context-filter-scopes button,
+.react-team-toolbar input,
+.react-team-toolbar select,
+.react-settings-number {
+  transition:
+    background-color 190ms ease,
+    border-color 190ms ease,
+    color 190ms ease,
+    box-shadow 190ms ease;
+}
+
+.react-kpi-card > strong,
+.react-kpi-variation,
+.react-analysis-risk-lead > strong {
+  transition: color 180ms ease, opacity 180ms ease;
+}
+
+.react-spinner {
+  animation: react-spin 700ms linear infinite, react-soft-pulse 1.5s ease-in-out infinite;
+}
+
+/* Shared visual feedback */
+@keyframes react-skeleton-pulse {
+  0%, 100% { opacity: 0.58; }
+  50% { opacity: 1; }
+}
+
+@keyframes react-kpi-refresh {
+  0% { opacity: 1; transform: translateY(0); }
+  45% { opacity: 0.62; transform: translateY(2px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes react-chart-reveal {
+  from { opacity: 0.5; transform: translateY(3px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes react-donut-reveal {
+  from { opacity: 0.5; transform: rotate(-92deg) scale(0.96); }
+  to { opacity: 1; transform: rotate(-90deg) scale(1); }
+}
+
+@keyframes react-progress-reveal {
+  from { opacity: 0.55; transform: scaleX(0.12); }
+  to { opacity: 1; transform: scaleX(1); }
+}
+
+.react-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.react-page-skeleton {
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+  animation: react-page-enter 180ms ease-out backwards;
+}
+
+.react-skeleton-panel,
+.react-skeleton-card {
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+}
+
+.react-skeleton-panel { min-height: 176px; padding: 18px; border-radius: var(--radius-panel); }
+.react-skeleton-panel--context { min-height: 132px; display: grid; align-content: center; gap: 18px; }
+.react-skeleton-heading { display: grid; gap: 8px; }
+.react-skeleton-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.react-skeleton-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.react-page-skeleton--team .react-skeleton-card-grid,
+.react-page-skeleton--analysis .react-skeleton-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.react-skeleton-panel-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.react-page-skeleton--analysis .react-skeleton-panel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.react-skeleton-card {
+  min-height: 142px;
+  display: grid;
+  align-content: start;
+  gap: 11px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+}
+
+.react-skeleton-block {
+  display: block;
+  width: 100%;
+  height: 11px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #edf1e9, #f5f8f2 52%, #edf1e9);
+  animation: react-skeleton-pulse 1.25s ease-in-out infinite;
+}
+
+.react-skeleton-block.is-short { width: 64px; height: 8px; }
+.react-skeleton-block.is-title { width: min(260px, 62%); height: 18px; }
+.react-skeleton-block.is-control { height: 39px; border-radius: 11px; }
+.react-skeleton-block.is-icon { width: 34px; height: 34px; border-radius: 10px; }
+.react-skeleton-block.is-label { width: 42%; margin-top: 2px; }
+.react-skeleton-block.is-value { width: 34%; height: 25px; }
+.react-skeleton-block.is-caption { width: 72%; height: 9px; }
+.react-skeleton-block.is-chart { height: 108px; margin-top: 18px; border-radius: 13px; }
+
+.react-state-icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: #397708;
+  font-size: 0;
+  letter-spacing: 0;
+}
+
+.react-state-icon--error { background: #fff0f0; color: #c14343; }
+
+.react-kpi-section.is-refreshing .react-kpi-card {
+  animation: react-kpi-refresh 220ms ease-out both;
+}
+
+.react-dashboard-charts__grid .react-chart-card,
+.react-dashboard-charts__grid .react-burndown-card {
+  animation: react-chart-reveal 220ms ease-out backwards;
+}
+
+.react-platform-row progress,
+.react-analysis-platform__score progress {
+  transform-origin: left center;
+  animation: react-progress-reveal 220ms ease-out backwards;
+}
+
+.react-status-donut svg {
+  transform-origin: center;
+  animation: react-donut-reveal 220ms ease-out backwards;
+}
+
+.react-burndown-chart svg {
+  transform-origin: center;
+  animation: react-chart-reveal 220ms ease-out backwards;
+}
+
+:is(
+  .react-kpi-status,
+  .react-team-attention,
+  .react-team-ticket-status,
+  .react-alert-severity,
+  .react-analysis-banner > strong,
+  .react-analysis-platform header > strong
+) {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+:is(
+  .react-dashboard-alerts,
+  .react-context-filter-panel,
+  .react-dashboard-context,
+  .react-kpi-section,
+  .react-dashboard-state,
+  .react-team-list,
+  .react-team-state,
+  .react-team-empty,
+  .react-analysis-banner,
+  .react-analysis-risk-summary,
+  .react-analysis-risk-breakdown,
+  .react-analysis-section,
+  .react-analysis-state
+) {
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+}
+
+:is(.react-kpi-card, .react-chart-card, .react-team-member) { border-radius: var(--radius-card); }
+:is(.react-kpi-card, .react-team-member, .react-analysis-recommendation):hover { box-shadow: var(--shadow-card-hover); }
+
+@media (max-width: 1050px) {
+  .react-skeleton-card-grid,
+  .react-skeleton-panel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 700px) {
+  .react-page-skeleton { gap: 14px; }
+  .react-skeleton-filters,
+  .react-skeleton-card-grid,
+  .react-skeleton-panel-grid,
+  .react-page-skeleton--team .react-skeleton-card-grid,
+  .react-page-skeleton--analysis .react-skeleton-card-grid,
+  .react-page-skeleton--analysis .react-skeleton-panel-grid { grid-template-columns: 1fr; }
+  .react-skeleton-panel--context { min-height: 198px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

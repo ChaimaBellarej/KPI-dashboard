@@ -7,7 +7,7 @@ function ProtectedLayout({ activePage, appVersion, user, onNavigate, onLogout, c
       <Sidebar activePage={activePage} appVersion={appVersion} onNavigate={onNavigate} />
       <div className="react-main-area">
         <Header activePage={activePage} user={user} onNavigate={onNavigate} onLogout={onLogout} />
-        <main className="react-page-content" aria-live="polite">{children}</main>
+        <main className={`react-page-content react-page-content--${activePage}`} aria-live="polite">{children}</main>
       </div>
     </div>
   );

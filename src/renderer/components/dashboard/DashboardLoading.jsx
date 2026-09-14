@@ -1,10 +1,7 @@
-function DashboardLoading() {
-  return (
-    <section className="react-dashboard-state" role="status">
-      <span className="react-spinner" aria-hidden="true" />
-      <div><h2>Chargement du Dashboard</h2><p>Récupération des données de pilotage.</p></div>
-    </section>
-  );
+import LoadingSkeleton from '../LoadingSkeleton';
+
+function DashboardLoading({ compact = false }) {
+  return <LoadingSkeleton variant={compact ? 'kpi' : 'dashboard'} label="Chargement du Dashboard" />;
 }
 
 export default DashboardLoading;
