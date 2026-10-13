@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, nativeImage } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { loadEnvironment } = require('./src/main/config/env');
@@ -11,6 +12,8 @@ const { registerDataHandlers } = require('./src/main/ipc/dataHandlers');
 const { registerKpiSettingsHandlers } = require('./src/main/ipc/kpiSettingsHandlers');
 const { registerSnapshotHandlers } = require('./src/main/ipc/snapshotHandlers');
 const { registerAuthHandlers } = require('./src/main/ipc/authHandlers');
+const { registerReportHandlers } = require('./src/main/ipc/reportHandlers');
+const { registerAiAnalysisHandlers } = require('./src/main/ipc/aiAnalysisHandlers');
 const jiraService = require('./src/main/services/jiraService');
 const githubService = require('./src/main/services/githubService');
 const databaseService = require('./src/main/services/databaseService');
@@ -20,7 +23,11 @@ const kpiSettingsRepository = require('./src/main/repositories/kpiSettingsReposi
 const snapshotService = require('./src/main/services/snapshotService');
 const snapshotRepository = require('./src/main/repositories/snapshotRepository');
 const adminUserRepository = require('./src/main/repositories/adminUserRepository');
+const adminRememberSessionRepository = require('./src/main/repositories/adminRememberSessionRepository');
 const authService = require('./src/main/services/authService');
+const rememberSessionStore = require('./src/main/services/rememberSessionStore');
+const sprintReportPdfService = require('./src/main/services/sprintReportPdfService');
+const geminiSprintAnalysisService = require('./src/main/services/geminiSprintAnalysisService');
 const thresholdRules = require('./src/shared/kpiThresholdRules');
 const kpiHistoryCalculator = require('./src/shared/kpiHistoryCalculator');
 const { linkJiraAndGitHub } = require('./src/main/services/jiraGithubLinkService');
@@ -45,6 +52,12 @@ const appIconPath = path.join(
   process.platform === 'win32' ? 'kpi.ico' : 'kpi.png',
 );
 let mainWindow = null;
+let authDiagnosticUserData = null;
+
+if (shouldTestAuth) {
+  authDiagnosticUserData = fs.mkdtempSync(path.join(app.getPath('temp'), 'comdev-auth-test-'));
+  app.setPath('userData', authDiagnosticUserData);
+}
 
 if (!app.isPackaged) {
   app.setPath('sessionData', path.join(app.getPath('temp'), 'com-dev-kpi', 'session-data'));
@@ -108,6 +121,8 @@ registerAuthHandlers(ipcMain, authService);
 registerDataHandlers(ipcMain, dataProvider, authService);
 registerKpiSettingsHandlers(ipcMain, kpiSettingsService, authService);
 registerSnapshotHandlers(ipcMain, snapshotService, authService);
+registerReportHandlers(ipcMain, sprintReportPdfService, authService, BrowserWindow);
+registerAiAnalysisHandlers(ipcMain, geminiSprintAnalysisService, authService);
 
 async function runJiraDiagnostic() {
   const configuration = jiraService.getConfigurationStatus();
@@ -664,8 +679,38 @@ async function runAuthDiagnostic() {
     const publicDataSafe = JSON.stringify(publicKeys) === JSON.stringify(['displayName', 'id', 'username']);
     const loginUpdated = !beforeLogin.lastLoginAtUtc && Boolean(afterLogin.lastLoginAtUtc);
     const sessionValid = loggedIn.id === current.id && publicDataSafe;
-    authService.logout();
-    const logoutValid = await authService.getCurrentUser() === null;
+    authService.clearMemorySession();
+    const nonPersistentLoginValid = await authService.getCurrentUser() === null;
+    await authService.logout();
+
+    const rememberedLogin = await authService.login({ username: activeUsername, password, rememberMe: true });
+    const token = await rememberSessionStore.readToken();
+    const tokenHash = crypto.createHash('sha256').update(token).digest();
+    const encryptedSessionPath = path.join(app.getPath('userData'), 'auth', 'remembered-session.bin');
+    const encryptedSession = await fs.promises.readFile(encryptedSessionPath);
+    const encryptedOnly = !encryptedSession.includes(Buffer.from(password))
+      && !encryptedSession.includes(Buffer.from(token));
+    authService.clearMemorySession();
+    const restored = await authService.getCurrentUser();
+    const restorationValid = restored?.id === rememberedLogin.id;
+    await authService.logout();
+    const logoutValid = await authService.getCurrentUser() === null
+      && await rememberSessionStore.readToken() === null
+      && await adminRememberSessionRepository.findActiveUser(tokenHash) === null;
+
+    let invalidRememberRejected = false;
+    try {
+      await authService.login({ username: activeUsername, password: wrongPassword, rememberMe: true });
+    } catch (error) {
+      invalidRememberRejected = error.code === 'AUTH_INVALID_CREDENTIALS';
+    }
+    const invalidRememberClean = invalidRememberRejected && await rememberSessionStore.readToken() === null;
+
+    await fs.promises.mkdir(path.dirname(encryptedSessionPath), { recursive: true });
+    await fs.promises.writeFile(encryptedSessionPath, Buffer.from('invalid session'));
+    authService.clearMemorySession();
+    const corruptSessionSafe = await authService.getCurrentUser() === null
+      && await rememberSessionStore.readToken() === null;
 
     console.log(`[Auth] Unknown username rejected: ${unknownRejected}`);
     console.log(`[Auth] Wrong password rejected: ${wrongPasswordRejected}`);
@@ -675,7 +720,12 @@ async function runAuthDiagnostic() {
     console.log(`[Auth] LastLoginAtUtc updated: ${loginUpdated}`);
     console.log(`[Auth] Public session data only: ${publicDataSafe}`);
     console.log(`[Auth] Session available: ${sessionValid}`);
+    console.log(`[Auth] Non-persistent login resets on restart: ${nonPersistentLoginValid}`);
+    console.log(`[Auth] Remembered login restored after memory reset: ${restorationValid}`);
+    console.log(`[Auth] Local session is encrypted: ${encryptedOnly}`);
     console.log(`[Auth] Logout cleared session: ${logoutValid}`);
+    console.log(`[Auth] Invalid remembered login rejected: ${invalidRememberClean}`);
+    console.log(`[Auth] Corrupt remembered session rejected: ${corruptSessionSafe}`);
 
     return unknownRejected
       && wrongPasswordRejected
@@ -683,16 +733,24 @@ async function runAuthDiagnostic() {
       && hashValid
       && loginUpdated
       && sessionValid
-      && logoutValid;
+      && nonPersistentLoginValid
+      && restorationValid
+      && encryptedOnly
+      && logoutValid
+      && invalidRememberClean
+      && corruptSessionSafe;
   } catch (error) {
     console.error(`[Auth] ${error.code || 'AUTH_TEST_FAILED'} : ${error.message}`);
     return false;
   } finally {
-    authService.logout();
+    await authService.logout().catch(() => {});
     await adminUserRepository.deleteUsersByNames([activeUsername, inactiveUsername]).catch((error) => {
       console.error(`[Auth] AUTH_TEST_CLEANUP_FAILED : ${error.message}`);
     });
     await databaseService.close().catch(() => {});
+    if (authDiagnosticUserData) {
+      await fs.promises.rm(authDiagnosticUserData, { recursive: true, force: true }).catch(() => {});
+    }
   }
 }
 
@@ -744,5 +802,5 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
-  authService.logout();
+  authService.clearMemorySession();
 });

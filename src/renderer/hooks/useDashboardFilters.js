@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 
 const STORAGE_KEY = 'comdev-kpi-context';
+const SESSION_INITIALIZED_KEY = 'comdev-kpi-context-initialized';
+const DASHBOARD_CONTEXT_EVENT = 'dashboard-context-change';
 const scopes = new Set(['All', 'Web', 'Mobile']);
 
 function sprintIdsForEpic(data, epic) {
@@ -40,11 +42,30 @@ function readStoredContext(data) {
   }
 }
 
+function readInitialContext(data) {
+  const initial = defaultContext(data);
+  try {
+    if (sessionStorage.getItem(SESSION_INITIALIZED_KEY) === 'true') {
+      return readStoredContext(data);
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      epicId: initial.epicId,
+      sprintId: initial.sprintIds[0] || null,
+      sprintIds: initial.sprintIds,
+      platform: initial.scope,
+    }));
+    sessionStorage.setItem(SESSION_INITIALIZED_KEY, 'true');
+  } catch {
+    return initial;
+  }
+  return initial;
+}
+
 function useDashboardFilters(data) {
   const [context, setContext] = useState(null);
 
   useEffect(() => {
-    if (data) setContext(readStoredContext(data));
+    if (data) setContext(readInitialContext(data));
   }, [data]);
 
   useEffect(() => {
@@ -57,8 +78,9 @@ function useDashboardFilters(data) {
         platform: context.scope,
       }));
     } catch {
-      return;
+      // Context synchronization remains available when storage is unavailable.
     }
+    window.dispatchEvent(new CustomEvent(DASHBOARD_CONTEXT_EVENT, { detail: { ...context, sprintIds: [...context.sprintIds] } }));
   }, [context]);
 
   const safeData = data || { currentSprint: null, epics: [], sprints: [] };
@@ -105,3 +127,4 @@ function useDashboardFilters(data) {
 }
 
 export default useDashboardFilters;
+export { DASHBOARD_CONTEXT_EVENT, readStoredContext };

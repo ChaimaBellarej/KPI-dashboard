@@ -287,4 +287,9 @@ function buildAnalysisMetrics(data, context, historyState, dashboardMetrics = nu
   });
 }
 
-export { buildAnalysisAlertDetail, buildAnalysisMetrics, buildMatrixItemDetail };
+export {
+  buildAnalysisAlertDetail,
+  buildAnalysisMetrics,
+  buildMatrixItemDetail,
+  getContextItems as getAnalysisContextItems,
+};

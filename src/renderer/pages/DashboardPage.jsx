@@ -3,6 +3,7 @@ import DashboardError from '../components/dashboard/DashboardError';
 import DashboardFilters from '../components/dashboard/DashboardFilters';
 import DashboardLoading from '../components/dashboard/DashboardLoading';
 import DashboardRefreshStatus from '../components/dashboard/DashboardRefreshStatus';
+import SprintReportStatus from '../components/dashboard/SprintReportStatus';
 import DashboardContextBanner from '../components/dashboard/DashboardContextBanner';
 import DashboardAlerts from '../components/dashboard/alerts/DashboardAlerts';
 import KpiGrid from '../components/dashboard/KpiGrid';
@@ -12,6 +13,7 @@ import useDashboardFilters from '../hooks/useDashboardFilters';
 import useDashboardRefresh from '../hooks/useDashboardRefresh';
 import useBurndownData from '../hooks/useBurndownData';
 import useKpiThresholds from '../hooks/useKpiThresholds';
+import useSprintReportExport from '../hooks/useSprintReportExport';
 import { buildDashboardKpis } from '../services/dashboardKpis';
 import { buildDashboardKpiVariations } from '../services/dashboardKpiHistory';
 import { buildDashboardCharts } from '../services/dashboardCharts';
@@ -46,6 +48,14 @@ function DashboardPage() {
     const variations = buildDashboardKpiVariations(data, filters.context, metrics, historyState);
     cards = buildDashboardKpis(metrics, variations);
   }
+  const reportState = useSprintReportExport({
+    data,
+    context: filters.context,
+    metrics,
+    cards,
+    alerts,
+    ready: !thresholdState.loading && !refreshState.refreshing,
+  });
 
   const visualContextKey = `${filters.context.epicId || ''}|${filters.context.sprintIds.join(',')}|${filters.context.scope}|${refreshState.synchronizedAt || ''}`;
 
@@ -67,11 +77,16 @@ function DashboardPage() {
         onReset={filters.reset}
         onRefresh={refreshState.refresh}
         refreshing={refreshState.refreshing}
+        onExport={reportState.exportReport}
+        exporting={reportState.exporting}
+        exportDisabled={!reportState.available}
+        exportTitle={reportState.unavailableReason}
       />
       <DashboardRefreshStatus
         status={refreshState.status}
         message={refreshState.message}
       />
+      <SprintReportStatus status={reportState.status} message={reportState.message} />
       <DashboardContextBanner
         data={data}
         context={filters.context}

@@ -7,17 +7,20 @@ const EXPECTED_TABLES = Object.freeze([
   'SprintSnapshots',
   'KpiSnapshots',
   'AdminUsers',
+  'AdminRememberSessions',
 ]);
 
 const EXPECTED_FOREIGN_KEYS = Object.freeze([
   'FK_SprintSnapshots_KpiSettings',
   'FK_KpiSnapshots_SprintSnapshots',
+  'FK_AdminRememberSessions_AdminUsers',
 ]);
 
 const EXPECTED_INDEXES = Object.freeze([
   'UX_KpiSettings_ActiveProject',
   'IX_SprintSnapshots_History',
   'UX_AdminUsers_Username',
+  'IX_AdminRememberSessions_AdminUserId',
 ]);
 
 const EXPECTED_CHECKS = Object.freeze([
@@ -43,7 +46,8 @@ async function inspectSchema(connection) {
     FROM sys.foreign_keys
     WHERE name IN (
       N'FK_SprintSnapshots_KpiSettings',
-      N'FK_KpiSnapshots_SprintSnapshots'
+      N'FK_KpiSnapshots_SprintSnapshots',
+      N'FK_AdminRememberSessions_AdminUsers'
     )
     ORDER BY name;
   `);
@@ -53,7 +57,8 @@ async function inspectSchema(connection) {
     WHERE name IN (
       N'UX_KpiSettings_ActiveProject',
       N'IX_SprintSnapshots_History',
-      N'UX_AdminUsers_Username'
+      N'UX_AdminUsers_Username',
+      N'IX_AdminRememberSessions_AdminUserId'
     )
     ORDER BY name;
   `);
@@ -76,7 +81,8 @@ async function inspectSchema(connection) {
         N'KpiSettings',
         N'SprintSnapshots',
         N'KpiSnapshots',
-        N'AdminUsers'
+        N'AdminUsers',
+        N'AdminRememberSessions'
       )
       GROUP BY tableObject.name
     ) AS counts

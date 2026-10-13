@@ -16,6 +16,10 @@ function DashboardFilters({
   onReset,
   onRefresh,
   refreshing,
+  onExport,
+  exporting,
+  exportDisabled,
+  exportTitle,
 }) {
   return (
     <section className="react-context-filter-panel react-dashboard-filters" aria-labelledby="react-dashboard-filters-title">
@@ -26,6 +30,16 @@ function DashboardFilters({
           <button className="primary" type="button" disabled={refreshing} onClick={onRefresh}>
             <AppIcon name="refresh" size={15} className={refreshing ? 'is-spinning' : ''} />
             <span>{refreshing ? 'Actualisation…' : 'Actualiser'}</span>
+          </button>
+          <button
+            className="report"
+            type="button"
+            disabled={refreshing || exporting || exportDisabled}
+            title={exportTitle || 'Exporter le rapport du sprint en PDF'}
+            onClick={onExport}
+          >
+            <AppIcon name="download" size={15} />
+            <span>{exporting ? 'Génération…' : 'Exporter PDF'}</span>
           </button>
         </div>
       </div>

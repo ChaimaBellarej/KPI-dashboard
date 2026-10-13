@@ -14,7 +14,7 @@ function registerAuthHandlers(ipcMain, authService) {
       return publicFailure(error);
     }
   });
-  ipcMain.handle('auth:logout', () => Object.freeze({ success: authService.logout() }));
+  ipcMain.handle('auth:logout', async () => Object.freeze({ success: await authService.logout() }));
   ipcMain.handle('auth:get-current-user', async () => authService.getCurrentUser());
 }
 

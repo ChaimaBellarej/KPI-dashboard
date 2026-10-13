@@ -18,6 +18,8 @@
     "history:test": "electron . --test-history",
     "auth:test": "electron . --test-auth",
     "burndown:test": "electron . --test-burndown",
+    "gemini:test": "node src/main/diagnostics/geminiDiagnostic.js",
+    "gemini:sprint:test": "node src/main/diagnostics/geminiSprintAnalysisDiagnostic.js",
     "admin:create": "node src/main/cli/createAdmin.js",
     "build": "npm run renderer:build && electron-builder --win nsis",
     "build:win": "npm run renderer:build && electron-builder --win nsis",
@@ -89,10 +91,13 @@
     }
   },
   "dependencies": {
+    "@google/genai": "^2.27.0",
     "bcryptjs": "^3.0.3",
+    "lucide-react": "^1.52.0",
     "msnodesqlv8": "^5.3.0",
     "mssql": "^12.7.1",
     "react": "^19.3.0",
-    "react-dom": "^19.3.0"
+    "react-dom": "^19.3.0",
+    "react-loading-skeleton": "^3.5.0"
   }
 }

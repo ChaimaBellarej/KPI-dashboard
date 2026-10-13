@@ -51,7 +51,8 @@ function App() {
   }
 
   async function handleLogout() {
-    await logout().catch(() => null);
+    const result = await logout();
+    if (!result?.success) throw new Error('Déconnexion impossible.');
     setActivePage('dashboard');
     setAuthState({ status: 'guest', user: null, message: '' });
   }
@@ -62,17 +63,17 @@ function App() {
 
   const ActivePage = pages[activePage] || DashboardPage;
   return (
-    <ProtectedLayout
-      activePage={activePage}
-      appVersion={appInfo.version}
-      user={authState.user}
-      onNavigate={setActivePage}
-      onLogout={handleLogout}
-    >
-      <DashboardDataProvider>
+    <DashboardDataProvider>
+      <ProtectedLayout
+        activePage={activePage}
+        appVersion={appInfo.version}
+        user={authState.user}
+        onNavigate={setActivePage}
+        onLogout={handleLogout}
+      >
         <ActivePage />
-      </DashboardDataProvider>
-    </ProtectedLayout>
+      </ProtectedLayout>
+    </DashboardDataProvider>
   );
 }
 

@@ -33,6 +33,7 @@ async function login(credentials) {
   return requireMethod('login')({
     username: credentials?.username,
     password: credentials?.password,
+    rememberMe: credentials?.rememberMe === true,
   });
 }
 
@@ -56,8 +57,18 @@ async function getKpiHistory(context) {
   return requireMethod('getKpiHistory')(context);
 }
 
+async function exportSprintReport(report) {
+  return requireMethod('exportSprintReport')(report);
+}
+
+async function analyzeSprint(payload) {
+  return requireMethod('analyzeSprint')(payload);
+}
+
 export {
+  analyzeSprint,
   captureKpiSnapshots,
+  exportSprintReport,
   getAppInfo,
   getCurrentUser,
   getDashboardData,

@@ -28,7 +28,7 @@ function matchesDashboardContext(item, data, metrics, scope) {
   return epicMatches && (!linkedSprints.length || linkedSprints.some((id) => selectedSprintIds.has(id)));
 }
 
-function buildDashboardAlerts(data, metrics, context) {
+function buildDashboardAlerts(data, metrics, context, options = {}) {
   const service = getPerformanceService();
   const { kpis, isCurrentSprint, daysRemaining } = metrics;
   const scope = context.scope || 'All';
@@ -189,12 +189,14 @@ function buildDashboardAlerts(data, metrics, context) {
     }
   }
 
-  return Object.freeze(alerts
-    .sort((left, right) => {
+  const sortedAlerts = alerts.sort((left, right) => {
       const toneWeight = (tone) => (tone === 'critical' ? 1000 : 0);
       return (toneWeight(right.tone) + right.priority) - (toneWeight(left.tone) + left.priority);
-    })
-    .slice(0, 3));
+    });
+  const visibleAlerts = options.limit === null
+    ? sortedAlerts
+    : sortedAlerts.slice(0, Number.isInteger(options.limit) ? options.limit : 3);
+  return Object.freeze(visibleAlerts);
 }
 
 export { buildDashboardAlerts };

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import AppIcon from '../components/AppIcon';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import AnalysisDetailsDialog from '../components/analysis/AnalysisDetailsDialog';
@@ -8,15 +8,18 @@ import ImpactUrgencyMatrix from '../components/analysis/ImpactUrgencyMatrix';
 import PlatformComparison from '../components/analysis/PlatformComparison';
 import RiskSummary from '../components/analysis/RiskSummary';
 import SprintComparison from '../components/analysis/SprintComparison';
+import SprintAiAnalysis from '../components/analysis/SprintAiAnalysis';
 import { useSharedDashboardData } from '../contexts/DashboardDataContext';
 import useBurndownData from '../hooks/useBurndownData';
 import useDashboardFilters from '../hooks/useDashboardFilters';
 import useKpiThresholds from '../hooks/useKpiThresholds';
+import useSprintAiAnalysis from '../hooks/useSprintAiAnalysis';
 import { buildAnalysisAlertDetail, buildAnalysisMetrics, buildMatrixItemDetail } from '../services/analysisMetrics';
 import { calculateDashboardMetrics } from '../services/dashboardMetrics';
 
 function AnalysisPage() {
   const [activeDetail, setActiveDetail] = useState(null);
+  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
   const { data, error, loading, reload } = useSharedDashboardData();
   const filters = useDashboardFilters(data);
   const thresholdState = useKpiThresholds(data);
@@ -34,6 +37,7 @@ function AnalysisPage() {
 
   useEffect(() => {
     setActiveDetail(null);
+    setAiDrawerOpen(false);
   }, [contextKey, data]);
   let analysis = null;
   if (dashboardMetrics && !calculationError) {
@@ -43,6 +47,12 @@ function AnalysisPage() {
       calculationError = true;
     }
   }
+  const aiAnalysis = useSprintAiAnalysis(data, filters.context, analysis);
+  const closeAiAnalysis = useCallback(() => setAiDrawerOpen(false), []);
+  const openAiAnalysis = () => {
+    setAiDrawerOpen(true);
+    if (aiAnalysis.available && aiAnalysis.status === 'idle') aiAnalysis.generate();
+  };
 
   if (loading || thresholdState.loading) return <LoadingSkeleton variant="analysis" label="Chargement de l’analyse" />;
   if (error) return <section className="react-analysis-state" role="alert"><span className="react-state-icon react-state-icon--error" aria-hidden="true"><AppIcon name="alert" size={20} /></span><div><h2>Analyse indisponible</h2><p>{error}</p></div><button type="button" onClick={reload}>Réessayer</button></section>;
@@ -60,6 +70,12 @@ function AnalysisPage() {
       <PlatformComparison key={`platform-${contextKey}`} platforms={analysis.platforms} activeScope={filters.context.scope} />
       <ImpactUrgencyMatrix matrix={analysis.matrix} selectionLabel={sprintLabel} onOpenItem={(item) => setActiveDetail(buildMatrixItemDetail(item, data))} />
       <AnalysisRecommendations recommendations={analysis.recommendations} detailedAvailable={analysis.matrix.available} onOpenAlert={(alert) => setActiveDetail(buildAnalysisAlertDetail(alert, data, analysis.metrics, filters.context))} />
+      <SprintAiAnalysis
+        state={aiAnalysis}
+        open={aiDrawerOpen}
+        onOpen={openAiAnalysis}
+        onClose={closeAiAnalysis}
+      />
       {activeDetail && <AnalysisDetailsDialog detail={activeDetail} contextLabel={contextLabel} onClose={() => setActiveDetail(null)} />}
     </section>
   );

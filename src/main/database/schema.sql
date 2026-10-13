@@ -84,6 +84,16 @@ BEGIN TRY
     );
   END;
 
+  IF OBJECT_ID(N'dbo.AdminRememberSessions', N'U') IS NULL
+  BEGIN
+    CREATE TABLE dbo.AdminRememberSessions (
+      TokenHash BINARY(32) NOT NULL,
+      AdminUserId BIGINT NOT NULL,
+      CreatedAtUtc DATETIME2(3) NOT NULL CONSTRAINT DF_AdminRememberSessions_CreatedAtUtc DEFAULT (SYSUTCDATETIME()),
+      CONSTRAINT PK_AdminRememberSessions PRIMARY KEY (TokenHash)
+    );
+  END;
+
   IF NOT EXISTS (
     SELECT 1
     FROM sys.foreign_keys
@@ -106,6 +116,31 @@ BEGIN TRY
   BEGIN
     CREATE UNIQUE INDEX UX_AdminUsers_Username
       ON dbo.AdminUsers (Username);
+  END;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM sys.foreign_keys
+    WHERE name = N'FK_AdminRememberSessions_AdminUsers'
+      AND parent_object_id = OBJECT_ID(N'dbo.AdminRememberSessions')
+  )
+  BEGIN
+    ALTER TABLE dbo.AdminRememberSessions WITH CHECK
+      ADD CONSTRAINT FK_AdminRememberSessions_AdminUsers
+      FOREIGN KEY (AdminUserId)
+      REFERENCES dbo.AdminUsers (AdminUserId)
+      ON DELETE CASCADE;
+  END;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM sys.indexes
+    WHERE name = N'IX_AdminRememberSessions_AdminUserId'
+      AND object_id = OBJECT_ID(N'dbo.AdminRememberSessions')
+  )
+  BEGIN
+    CREATE INDEX IX_AdminRememberSessions_AdminUserId
+      ON dbo.AdminRememberSessions (AdminUserId);
   END;
 
   IF NOT EXISTS (
