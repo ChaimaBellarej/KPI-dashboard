@@ -244,40 +244,73 @@ button:not(.tw-button) { color: inherit; }
 }
 
 .react-notification-panel > header {
-  min-height: 66px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 13px 15px 10px;
-  border-bottom: 1px solid var(--border);
+  padding: 15px 16px 4px;
 }
 
-.react-notification-panel > header div { display: grid; gap: 2px; }
-.react-notification-panel > header span {
-  color: #4a8f0d;
-  font-size: var(--font-label);
-  font-weight: 800;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+.react-notification-panel__title { display: flex; align-items: center; gap: 8px; }
+.react-notification-panel > header h2 { margin: 0; font-size: var(--font-section-title); letter-spacing: -0.015em; }
+.react-notification-panel > header > button {
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #397708;
+  font-size: var(--font-secondary);
+  font-weight: 750;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, opacity var(--dur-fast) ease;
 }
-.react-notification-panel > header h2 { margin: 0; font-size: var(--font-section-title); }
+.react-notification-panel > header > button:hover:not(:disabled) { background: var(--accent-soft); }
+.react-notification-panel > header > button:disabled { opacity: 0.45; cursor: default; }
 
 .react-notification-context {
   margin: 0;
-  padding: 8px 15px;
+  padding: 0 16px 11px;
   overflow: hidden;
-  border-bottom: 1px solid #edf0ea;
   color: var(--muted);
   font-size: var(--font-small);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.react-notification-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 0 16px 10px;
+  padding: 3px;
+  border-radius: 11px;
+  background: #f3f5f1;
+}
+.react-notification-tabs button {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+.react-notification-tabs button:hover:not(.is-active) { color: var(--text); }
+.react-notification-tabs button.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(17, 17, 17, 0.1);
+}
+
 .react-notification-list {
-  max-height: min(460px, calc(100vh - var(--app-header-height) - 115px));
+  max-height: min(400px, calc(100vh - var(--app-header-height) - 215px));
   overflow-y: auto;
-  padding: 7px;
+  padding: 0;
+  border-top: 1px solid var(--border);
   scrollbar-width: thin;
 }
 
@@ -285,32 +318,36 @@ button:not(.tw-button) { color: inherit; }
   position: relative;
   width: 100%;
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 17px;
+  grid-template-columns: 8px minmax(0, 1fr) 17px;
   align-items: start;
-  gap: 9px;
-  padding: 10px 9px;
+  gap: 12px;
+  padding: 13px 16px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 0;
   background: transparent;
   color: var(--text);
   text-align: left;
   cursor: pointer;
-  transition: background-color 180ms ease, transform 180ms ease;
+  transition: background-color 180ms ease;
 }
 
-.react-notification-item + .react-notification-item { border-top: 1px solid #edf0ea; border-radius: 0; }
-.react-notification-item:hover { background: #f7f9f5; transform: translateX(2px); }
-.react-notification-item__icon {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: #fff7e7;
-  color: #aa6b00;
+.react-notification-item + .react-notification-item { border-top: 1px solid #edf0ea; }
+.react-notification-item--critical { background: #fffafa; }
+.react-notification-item:hover { background: #f7f9f5; }
+.react-notification-item--critical:hover { background: #fff4f4; }
+.react-notification-item__dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: #a46700;
+  transition: opacity var(--dur-base) ease;
 }
-.react-notification-item--critical .react-notification-item__icon { background: #fff0f0; color: #c73838; }
+.react-notification-item--critical .react-notification-item__dot { background: #d94f4f; }
+.react-notification-item.is-read .react-notification-item__dot { opacity: 0.3; }
+.react-notification-item.is-read .react-notification-item__content strong { font-weight: 650; }
 .react-notification-item__content { min-width: 0; display: grid; gap: 3px; }
+.react-notification-item__content small > span { color: var(--subtle); font-weight: 650; letter-spacing: 0.02em; text-transform: none; }
 .react-notification-item__content small {
   color: #a46700;
   font-size: var(--font-badge);
@@ -342,9 +379,9 @@ button:not(.tw-button) { color: inherit; }
 .react-notification-state--error { color: #b52d2d; }
 
 .react-notification-panel > footer {
-  padding: 8px;
+  padding: 10px 12px 12px;
   border-top: 1px solid var(--border);
-  background: #fafbf9;
+  background: var(--surface);
 }
 .react-notification-panel > footer button {
   width: 100%;
@@ -355,13 +392,14 @@ button:not(.tw-button) { color: inherit; }
   gap: 7px;
   border: 0;
   border-radius: 10px;
-  background: transparent;
+  background: var(--accent-soft);
   color: #397708;
   font-size: var(--font-button);
   font-weight: 750;
   cursor: pointer;
+  transition: background-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
 }
-.react-notification-panel > footer button:hover { background: var(--accent-soft); }
+.react-notification-panel > footer button:hover { box-shadow: inset 0 0 0 1px #cfe5bd; }
 
 .react-page-content {
   min-width: 0;

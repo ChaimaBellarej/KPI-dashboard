@@ -69,6 +69,7 @@ function buildAlertCenter(data, context) {
     alerts.push(alert({
       id: `critical-bug-${key}`,
       kind: 'criticalBug',
+      reference: key,
       priority: 100,
       tone: 'critical',
       toneLabel: 'Critique',
@@ -85,6 +86,7 @@ function buildAlertCenter(data, context) {
     alerts.push(alert({
       id: `blocked-ticket-${key}`,
       kind: 'blockedTicket',
+      reference: key,
       priority: 90,
       tone: ['Critical', 'Highest'].includes(ticket.priority) ? 'critical' : 'warning',
       toneLabel: ['Critical', 'Highest'].includes(ticket.priority) ? 'Critique' : 'À surveiller',
