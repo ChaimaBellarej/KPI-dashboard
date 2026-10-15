@@ -1315,3 +1315,22 @@ button:not(:disabled):active {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Modernization layer: pages (analysis, team, settings) */
+.react-page-content :is(select, input:not([type="checkbox"], [type="radio"]), textarea):focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.react-page-content :is(select, input):not(:disabled):hover { border-color: #cfd8c6; }
+
+.tw-analysis-card,
+.react-team-summary > *,
+.react-settings-card {
+  transition: box-shadow var(--dur-base) ease, border-color var(--dur-base) ease;
+}
+
+.tw-analysis-card:hover { box-shadow: var(--shadow-card-hover); border-color: #d6ddcf; }
+
+.react-page-content progress { transition: width var(--dur-slow) var(--ease-out); }

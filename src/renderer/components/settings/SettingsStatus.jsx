@@ -10,7 +10,7 @@ const statusTones = Object.freeze({
 function SettingsStatus({ status }) {
   if (!status) return null;
   const icon = status.tone === 'success' ? 'check' : status.tone === 'error' ? 'alert' : 'info';
-  return <div className={`${statusLayout} ${statusTones[status.tone] || statusTones.neutral}`} role={status.tone === 'error' ? 'alert' : 'status'} aria-live="polite"><AppIcon name={icon} size={16} /><span>{status.message}</span></div>;
+  return <div className={`ui-alert-enter ${statusLayout} ${statusTones[status.tone] || statusTones.neutral}`} role={status.tone === 'error' ? 'alert' : 'status'} aria-live="polite"><AppIcon name={icon} size={16} /><span>{status.message}</span></div>;
 }
 
 export default SettingsStatus;
