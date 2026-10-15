@@ -36,7 +36,7 @@ function ProtectedLayout({ activePage, appVersion, user, onNavigate, onLogout, c
       />
       <div className="min-w-0 flex flex-col overflow-hidden">
         <Header activePage={activePage} user={user} onNavigate={onNavigate} onLogout={onLogout} />
-        <main className={`react-page-content react-page-content--${activePage}`} aria-live="polite">{children}</main>
+        <main className={`react-page-content react-page-content--${activePage}`} aria-live="polite"><div className="ui-page-transition" key={activePage}>{children}</div></main>
       </div>
     </div>
   );
