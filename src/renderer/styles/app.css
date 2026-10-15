@@ -48,6 +48,11 @@
   --sidebar-collapsed-width: 76px;
   --ai-skeleton-base: #e8eee3;
   --ai-skeleton-highlight: #f7faf4;
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 300ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --focus-ring: 0 0 0 3px rgba(100, 195, 9, 0.22);
 }
 
 * { box-sizing: border-box; }
@@ -1206,6 +1211,62 @@ button:not(:disabled):active {
 
 .react-auth-brand {
   animation: react-auth-brand-enter 420ms 300ms ease-out both;
+}
+
+/* Modernization layer: shared primitives */
+@keyframes ui-slide-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ui-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ui-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+.ui-stagger > * {
+  animation: ui-fade-up var(--dur-base) var(--ease-out) calc(var(--i, 0) * 45ms) backwards;
+}
+
+.ui-enter { animation: ui-fade-up var(--dur-base) var(--ease-out) backwards; }
+.ui-alert-enter { animation: ui-slide-in var(--dur-base) var(--ease-out) backwards; }
+.ui-page-transition { animation: ui-fade-up var(--dur-slow) var(--ease-out) backwards; }
+
+.ui-btn,
+.ui-input {
+  border-radius: var(--radius-control);
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.ui-btn:focus-visible,
+.ui-input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.ui-skeleton {
+  display: block;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ai-skeleton-base) 25%, var(--ai-skeleton-highlight) 50%, var(--ai-skeleton-base) 75%);
+  background-size: 200% 100%;
+  animation: ui-shimmer 1.4s linear infinite;
+}
+
+.react-skeleton-block {
+  background: linear-gradient(90deg, #edf1e9 25%, #f5f8f2 50%, #edf1e9 75%);
+  background-size: 200% 100%;
+  animation: ui-shimmer 1.4s linear infinite;
+}
+
+.react-auth-form > * { animation: ui-fade-up var(--dur-base) var(--ease-out) calc(380ms + var(--i, 0) * 50ms) backwards; }
+.react-auth-error { animation: ui-slide-in var(--dur-base) var(--ease-out) backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .react-auth-form > *,
+  .ui-skeleton,
+  .react-skeleton-block { animation: none !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {

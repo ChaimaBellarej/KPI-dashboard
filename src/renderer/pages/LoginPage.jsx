@@ -68,17 +68,17 @@ function LoginPage({ checking, initialMessage = '', onLogin }) {
           <p className="max-w-[290px] m-0 mx-auto text-[#697164] text-[12px] leading-[1.55]">Connectez-vous pour accéder à l’espace de pilotage.</p>
         </div>
         {checking ? (
-          <div className="react-session-check min-h-[165px] flex items-center justify-center gap-[10px] text-[#626b5d] text-[13px]" role="status"><span className="react-spinner" aria-hidden="true" />Vérification de la session…</div>
+          <div className="react-session-check grid gap-[15px] min-h-[165px] content-center" role="status" aria-label="Vérification de la session"><span className="react-sr-only">Vérification de la session…</span><span className="ui-skeleton h-[45px] rounded-[12px]" aria-hidden="true" /><span className="ui-skeleton h-[45px] rounded-[12px]" aria-hidden="true" /><span className="ui-skeleton h-[46px] rounded-[13px]" aria-hidden="true" /></div>
         ) : (
-          <form className={authForm} onSubmit={handleSubmit} aria-busy={loading} noValidate>
-            <div className={authField}>
+          <form className={`${authForm} react-auth-form`} onSubmit={handleSubmit} aria-busy={loading} noValidate>
+            <div className={authField} style={{ '--i': 0 }}>
               <label className={authFieldLabel} htmlFor="react-auth-username">Nom d’utilisateur</label>
               <span className={authInputWrap}>
                 <AppIcon className={authInputIcon} name="user" size={18} />
                 <input className={`${authInput} pl-[42px]`} id="react-auth-username" name="username" type="text" autoComplete="username" placeholder="Votre identifiant" spellCheck="false" autoFocus required />
               </span>
             </div>
-            <div className={authField}>
+            <div className={authField} style={{ '--i': 1 }}>
               <label className={authFieldLabel} htmlFor="react-auth-password">Mot de passe</label>
               <span className={authInputWrap}>
                 <AppIcon className={authInputIcon} name="lock" size={18} />
@@ -94,9 +94,9 @@ function LoginPage({ checking, initialMessage = '', onLogin }) {
                 </button>
               </span>
             </div>
-            <label className={rememberLabel}><input className={rememberCheckbox} type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /><span className="text-[11px] font-[650]">Se souvenir de moi</span></label>
-            {error && <p className={authError} role="alert">{error}</p>}
-            <button className={authSubmit} type="submit" disabled={loading}>{loading && <span className="react-spinner" aria-hidden="true" />}<span>{loading ? 'Connexion…' : 'Se connecter'}</span></button>
+            <label className={rememberLabel} style={{ '--i': 2 }}><input className={rememberCheckbox} type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /><span className="text-[11px] font-[650]">Se souvenir de moi</span></label>
+            {error && <p className={`${authError} react-auth-error`} role="alert">{error}</p>}
+            <button className={authSubmit} style={{ '--i': 3 }} type="submit" disabled={loading}>{loading && <span className="react-spinner" aria-hidden="true" />}<span>{loading ? 'Connexion…' : 'Se connecter'}</span></button>
           </form>
         )}
       </section>
