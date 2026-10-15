@@ -1334,3 +1334,32 @@ button:not(:disabled):active {
 .tw-analysis-card:hover { box-shadow: var(--shadow-card-hover); border-color: #d6ddcf; }
 
 .react-page-content progress { transition: width var(--dur-slow) var(--ease-out); }
+
+/* KPI details modal polish */
+.react-kpi-details__content { gap: 18px; padding: 22px; }
+.react-kpi-details__value { gap: 8px; }
+.react-kpi-details__badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.react-kpi-details__badges > * { margin: 0; line-height: 1.3; }
+.react-kpi-details__value > strong { font-size: 32px; }
+.react-kpi-details__explanation { line-height: 1.65; }
+
+.react-kpi-details dl { gap: 0; }
+.react-kpi-details dl > div { display: grid; gap: 6px; padding: 15px 16px; }
+.react-kpi-details dt { margin: 0; color: var(--subtle); font-size: 9px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
+.react-kpi-details dd { margin: 0; font-size: 15px; font-weight: 750; letter-spacing: -0.01em; }
+
+.react-kpi-details__content > section { grid-template-columns: 30px minmax(0, 1fr); align-items: start; gap: 12px; padding: 14px 16px; }
+.react-kpi-details__content > section > div { min-width: 0; }
+.react-kpi-details__content > section strong { display: block; min-height: 30px; font-size: 12px; line-height: 30px; }
+.react-kpi-details__content > section p { margin: 0; line-height: 1.6; }
+.react-kpi-details__icon { width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 9px; }
+.react-kpi-details__icon svg { display: block; }
+
+.react-kpi-details__content > * {
+  animation: react-card-enter var(--dur-base) var(--ease-out) backwards;
+}
+.react-kpi-details__content > :nth-child(2) { animation-delay: 40ms; }
+.react-kpi-details__content > :nth-child(3) { animation-delay: 80ms; }
+.react-kpi-details__content > :nth-child(4) { animation-delay: 120ms; }
+.react-kpi-details__content > :nth-child(5) { animation-delay: 160ms; }
+.react-kpi-details__content > :nth-child(6) { animation-delay: 200ms; }

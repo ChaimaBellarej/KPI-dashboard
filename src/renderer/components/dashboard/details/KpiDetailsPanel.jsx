@@ -33,14 +33,14 @@ function KpiDetailsPanel({ card, onClose }) {
           <div className="react-kpi-details__value">
             <span id="react-kpi-details-title">{card.label}</span>
             <strong>{card.value}{card.unit && <small> {card.unit}</small>}</strong>
-            <i className={`${statusBadge} ${statusTones[card.details.state.tone] || statusTones.neutral}`}>{card.details.state.label}</i>
-            <KpiVariation variation={card.variation} />
+            <div className="react-kpi-details__badges"><i className={`${statusBadge} ${statusTones[card.details.state.tone] || statusTones.neutral}`}>{card.details.state.label}</i>
+            <KpiVariation variation={card.variation} /></div>
           </div>
           <p className="react-kpi-details__explanation">{card.details.explanation}</p>
           <dl>{card.details.facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-          <section><AppIcon name="lightbulb" size={18} /><div><strong>Cause principale</strong><p>{card.details.cause}</p></div></section>
-          <section><AppIcon name="info" size={18} /><div><strong>Méthode de calcul</strong><p>{card.details.formula}</p></div></section>
-          <section className="action"><AppIcon name="target" size={18} /><div><strong>Décision recommandée</strong><p>{card.details.action}</p></div></section>
+          <section><span className={`react-kpi-details__icon react-kpi-card__icon--${card.tone}`}><AppIcon name="lightbulb" size={16} /></span><div><strong>Cause principale</strong><p>{card.details.cause}</p></div></section>
+          <section><span className={`react-kpi-details__icon react-kpi-card__icon--${card.tone}`}><AppIcon name="info" size={16} /></span><div><strong>Méthode de calcul</strong><p>{card.details.formula}</p></div></section>
+          <section className="action"><span className="react-kpi-details__icon react-kpi-card__icon--green"><AppIcon name="target" size={16} /></span><div><strong>Décision recommandée</strong><p>{card.details.action}</p></div></section>
         </div>
       </section>
     </div>
