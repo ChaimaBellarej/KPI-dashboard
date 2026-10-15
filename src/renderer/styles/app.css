@@ -1497,3 +1497,75 @@ button:not(:disabled):active {
   .react-kpi-card__gauge-fill,
   .react-kpi-card__gauge-marker { animation: none !important; }
 }
+
+/* Impact x Urgence: compact matrix + prioritized list */
+.react-impact { margin-top: 14px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 22px; }
+.react-impact__matrix { display: grid; justify-items: center; gap: 8px; }
+.react-impact__grid { display: grid; grid-template-columns: 46px repeat(3, 46px); gap: 4px; align-items: center; }
+.react-impact__row-label { padding-right: 6px; color: var(--muted); font-size: var(--font-label); font-weight: 650; text-align: right; }
+.react-impact__col-label { color: var(--muted); font-size: var(--font-small); font-weight: 650; text-align: center; }
+.react-impact__axis { color: var(--subtle); font-size: var(--font-small); }
+
+.react-impact .react-impact__cell {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease, filter var(--dur-fast) ease;
+}
+.react-impact .react-impact__cell:disabled { cursor: default; }
+.react-impact .react-impact__cell:not(:disabled):hover { transform: translateY(-1px); filter: brightness(0.97); }
+.react-impact .react-impact__cell:focus-visible { outline: 2px solid rgba(100, 195, 9, 0.48); outline-offset: 2px; }
+.react-impact .react-impact__cell.is-active { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
+.react-impact .react-impact__cell--immediate { border-color: #d94f4f; background: #d94f4f; color: #fff; }
+.react-impact .react-impact__cell--priority { border-color: #f1dfbd; background: #fff4df; color: #99600a; }
+.react-impact .react-impact__cell--medium { border-color: #e1e5dc; background: #edf0ea; color: var(--muted); }
+.react-impact .react-impact__cell--low { border-color: var(--border); background: #f7f9f5; color: var(--muted); }
+
+.react-impact__list { min-width: 0; max-height: 330px; overflow-y: auto; scrollbar-width: thin; }
+.react-impact__list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px 9px; border-bottom: 1px solid var(--border); }
+.react-impact__list-head strong { font-size: var(--font-body); }
+.react-impact__list-head small { color: var(--subtle); font-size: var(--font-small); }
+.react-impact__list-head button { padding: 3px 8px; border: 0; border-radius: 999px; background: var(--accent-soft); color: #397708; font: inherit; font-size: var(--font-small); font-weight: 650; cursor: pointer; }
+.react-impact__empty { margin: 0; padding: 18px 2px; color: var(--muted); font-size: var(--font-secondary); }
+
+.react-impact__item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease;
+}
+.react-impact__item + .react-impact__item { border-top: 1px solid #edf0ea; }
+.react-impact__item:hover { background: #f7f9f5; }
+.react-impact__item:focus-visible { outline: 2px solid rgba(100, 195, 9, 0.48); outline-offset: -2px; }
+.react-impact__tag { justify-self: start; padding: 4px 9px; border-radius: 999px; font-size: var(--font-badge); font-weight: 750; white-space: nowrap; }
+.react-impact__tag--immediate { background: #ffeded; color: #b64040; }
+.react-impact__tag--priority { background: #fff4df; color: #99600a; }
+.react-impact__tag--plan { background: #f3f5f1; color: var(--muted); }
+.react-impact__main { min-width: 0; display: grid; gap: 3px; }
+.react-impact__main strong { overflow: hidden; font-size: var(--font-card-title); text-overflow: ellipsis; white-space: nowrap; }
+.react-impact__main small { color: var(--muted); font-size: var(--font-small); }
+.react-impact__levels { color: var(--subtle); font-size: var(--font-small); white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .react-impact { grid-template-columns: 1fr; }
+  .react-impact__item { grid-template-columns: 78px minmax(0, 1fr); }
+  .react-impact__levels { grid-column: 2; }
+}
