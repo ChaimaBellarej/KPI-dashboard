@@ -17,6 +17,15 @@ function historyLabel(value, suffix = '') {
   return value === null || value === undefined ? 'Historique indisponible' : `${value}${suffix}`;
 }
 
+function clampPercent(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.min(100, Math.max(0, number)) : 0;
+}
+
+function createGauge(fill, marker = null) {
+  return Object.freeze({ fill: clampPercent(fill), marker: marker === null ? null : clampPercent(marker) });
+}
+
 function createDetails(value) {
   return Object.freeze({
     ...value,
@@ -60,6 +69,11 @@ function buildDashboardKpis(metrics, variations = {}) {
       id: 'velocity', icon: 'velocity', tone: 'green', label: velocityLabel,
       value: kpis.velocity, unit: 'points', status: 'Mesure actuelle', statusTone: 'neutral',
       variation: variations.velocity,
+      gauge: (() => {
+        const scale = Math.max(Number(kpis.velocity), Number(velocityTarget), 1) * 1.25;
+        return createGauge((Number(kpis.velocity) / scale) * 100, velocityTarget > 0 ? (velocityTarget / scale) * 100 : null);
+      })(),
+      footer: `${velocityTarget > 0 ? `Objectif ${velocityTarget} pts · ` : ''}${kpis.deliveredStoryPoints} pts livrés · ${sprintCount} sprint${sprintCount > 1 ? 's' : ''}`,
       caption: `${kpis.deliveredStoryPoints} points livrés · ${sprintCount} sprint${sprintCount > 1 ? 's' : ''}`,
       details: createDetails({
         state: velocityState,
@@ -82,6 +96,8 @@ function buildDashboardKpis(metrics, variations = {}) {
       id: 'completion', icon: 'percentage', tone: 'blue', label: 'Taux de complétion',
       value: kpis.completionRate, unit: '%', status: completionStatus.label, statusTone: completionStatus.tone,
       variation: variations.completion,
+      gauge: createGauge(kpis.completionRate, thresholds.completion.targetAt),
+      footer: `Objectif ≥ ${thresholds.completion.targetAt} % · ${kpis.deliveredStoryPoints} / ${kpis.plannedStoryPoints} pts`,
       caption: `${kpis.deliveredStoryPoints} / ${kpis.plannedStoryPoints} points · objectif ≥ ${thresholds.completion.targetAt} %`,
       details: createDetails({
         state: completionStatus,
@@ -98,6 +114,8 @@ function buildDashboardKpis(metrics, variations = {}) {
       id: 'reliability', icon: 'target', tone: 'purple', label: 'Fiabilité de livraison',
       value: reliabilityRate, unit: '%', status: reliabilityStatus.label, statusTone: reliabilityStatus.tone,
       variation: variations.reliability,
+      gauge: createGauge(reliabilityRate, thresholds.reliability.stableAt),
+      footer: `Objectif ≥ ${thresholds.reliability.stableAt} %`,
       caption: `Objectif ≥ ${thresholds.reliability.stableAt} %`,
       details: createDetails({
         state: reliabilityStatus,
@@ -114,6 +132,8 @@ function buildDashboardKpis(metrics, variations = {}) {
       id: 'blockage', icon: 'blocked', tone: 'orange', label: 'Taux de blocage',
       value: blockageRate, unit: '%', status: blockageStatus.label, statusTone: blockageStatus.tone,
       variation: variations.blockage,
+      gauge: createGauge(blockageRate, thresholds.blockage.criticalAbove),
+      footer: `Seuil > ${thresholds.blockage.criticalAbove} % · ${kpis.ticketsBlocked} ticket${kpis.ticketsBlocked > 1 ? 's' : ''} bloqué${kpis.ticketsBlocked > 1 ? 's' : ''}`,
       caption: `${kpis.ticketsBlocked} ticket${kpis.ticketsBlocked > 1 ? 's' : ''} bloqué${kpis.ticketsBlocked > 1 ? 's' : ''} · seuil > ${thresholds.blockage.criticalAbove} %`,
       details: createDetails({
         state: blockageStatus,
@@ -132,6 +152,8 @@ function buildDashboardKpis(metrics, variations = {}) {
       id: 'quality', icon: 'quality', tone: 'red', label: 'Qualité du sprint',
       value: qualityRate, unit: '%', status: qualityStatus.label, statusTone: qualityStatus.tone,
       variation: variations.quality,
+      gauge: createGauge(qualityRate, thresholds.quality.targetAt),
+      footer: `Objectif ≥ ${thresholds.quality.targetAt} % · ${kpis.openBugs} bug${kpis.openBugs > 1 ? 's' : ''} ouvert${kpis.openBugs > 1 ? 's' : ''}`,
       caption: `${kpis.openBugs} bug${kpis.openBugs > 1 ? 's' : ''} ouvert${kpis.openBugs > 1 ? 's' : ''} · objectif ≥ ${thresholds.quality.targetAt} %`,
       details: createDetails({
         state: qualityStatus,
@@ -154,6 +176,8 @@ function buildDashboardKpis(metrics, variations = {}) {
       id: 'risk', icon: 'clock', tone: forecast.tone === 'danger' ? 'red' : 'orange', label: 'Risque global',
       value: forecast.value, unit: '', status: forecast.value, statusTone: forecast.tone,
       variation: variations.risk,
+      gauge: createGauge((Number(forecast.riskScore) / 8) * 100),
+      footer: `${forecast.caption} · score ${forecast.riskScore} / 8`,
       caption: `${forecast.caption} · score ${forecast.riskScore} / 8`, textual: true,
       details: createDetails({
         state: { label: forecast.value, tone: forecast.tone },

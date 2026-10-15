@@ -1441,3 +1441,59 @@ button:not(:disabled):active {
 }
 
 .react-sticky-filters > .react-context-filter-panel { position: relative; z-index: auto; }
+
+/* KPI cards: dot + gauge layout */
+@keyframes ui-bar-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.react-kpi-card__top { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.react-kpi-card__dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; }
+.react-kpi-card__name { min-width: 0; overflow: hidden; color: var(--text); font-size: var(--font-body); font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.react-kpi-card__state { flex: 0 0 auto; font-size: var(--font-secondary); font-weight: 650; white-space: nowrap; }
+
+.react-kpi-card > strong { min-height: 28px; margin-top: 12px; }
+
+.react-kpi-card__gauge {
+  position: relative;
+  display: block;
+  height: 5px;
+  margin: 14px 0 12px;
+  border-radius: 999px;
+  background: #edf0ea;
+}
+.react-kpi-card__gauge-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transform-origin: left center;
+  animation: ui-bar-fill 700ms var(--ease-out) 150ms backwards;
+}
+.react-kpi-card__gauge-marker {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 11px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text);
+  animation: ui-point-in var(--dur-base) ease-out 500ms backwards;
+}
+
+.react-kpi-card__foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  font-size: var(--font-secondary);
+  line-height: 1.35;
+}
+.react-kpi-card__foot-main { min-width: 0; color: var(--muted); }
+.react-kpi-card__trend { flex: 0 0 auto; color: var(--subtle); font-weight: 650; white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .react-kpi-card__gauge-fill,
+  .react-kpi-card__gauge-marker { animation: none !important; }
+}
