@@ -1378,3 +1378,30 @@ button:not(:disabled):active {
 }
 .react-kpi-details dt { align-self: start; line-height: 1.3; }
 .react-kpi-details dd { align-self: end; }
+
+/* Sticky filters: opaque full-bleed wrapper so nothing shows around the bar */
+.react-page-content { --page-pad-x: 30px; --page-pad-top: 10px; }
+@media (max-width: 700px) { .react-page-content { --page-pad-x: 18px; } }
+
+@keyframes react-sticky-shadow {
+  from { box-shadow: 0 0 0 rgba(17, 17, 17, 0); }
+  to { box-shadow: 0 10px 14px -10px rgba(17, 17, 17, 0.16); }
+}
+
+.react-sticky-filters {
+  position: sticky;
+  top: calc(var(--page-pad-top) * -1);
+  z-index: var(--z-sticky-filters);
+  margin: calc(var(--page-pad-top) * -1) calc(var(--page-pad-x) * -1) -10px;
+  padding: var(--page-pad-top) var(--page-pad-x) 10px;
+  background: var(--background);
+  animation: react-sticky-shadow linear both;
+  animation-timeline: scroll(nearest block);
+  animation-range: 6px 26px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-sticky-filters { animation: none !important; box-shadow: none; }
+}
+
+.react-sticky-filters > .react-context-filter-panel { position: relative; z-index: auto; }

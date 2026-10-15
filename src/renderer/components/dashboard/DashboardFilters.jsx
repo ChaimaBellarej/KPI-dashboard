@@ -35,6 +35,7 @@ function DashboardFilters({
   exportTitle,
 }) {
   return (
+    <div className="react-sticky-filters">
     <section className="react-context-filter-panel react-dashboard-filters" aria-labelledby="react-dashboard-filters-title">
       <div className="react-context-filter-header react-dashboard-filters__heading">
         <div className="react-context-filter-title"><span>Contexte</span><h2 id="react-dashboard-filters-title">Filtres de pilotage</h2></div>
@@ -102,6 +103,7 @@ function DashboardFilters({
         </fieldset>
       </div>
     </section>
+    </div>
   );
 }
 
