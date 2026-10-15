@@ -10,6 +10,25 @@ const skeletonColors = Object.freeze({
   highlightColor: 'var(--ai-skeleton-highlight)',
   duration: 1.45,
 });
+const drawerHeader = 'react-ai-drawer__header flex items-center justify-between gap-content px-[17px] py-[16px] border-b border-border bg-[rgba(255,255,255,0.96)] backdrop-blur-[8px] max-[480px]:p-content';
+const drawerEyebrow = 'text-[#4a8f0d] text-label font-extrabold tracking-[0.08em] uppercase';
+const drawerTitle = 'mt-[4px] mb-0 flex items-center gap-[7px] text-section-title tracking-[-0.015em] [&>svg]:text-[#4a8f0d]';
+const drawerClose = 'size-[34px] grid place-items-center shrink-0 p-0 border border-border rounded-[11px] bg-[#f7f9f5] text-muted cursor-pointer transition-[background-color,border-color,color,transform] duration-[180ms] hover:border-[#c6ddb3] hover:bg-brand-soft hover:text-[#397708] focus-visible:outline-2 focus-visible:outline-[rgba(100,195,9,0.48)] focus-visible:outline-offset-2';
+const drawerContent = 'react-ai-drawer__content min-h-0 overflow-x-hidden overflow-y-auto p-[15px] [scrollbar-color:#c9d5c0_transparent] [scrollbar-width:thin] max-[480px]:p-[12px]';
+const drawerState = 'min-h-[190px] flex flex-col items-center justify-center gap-compact p-panel border border-dashed border-[#cfddc4] rounded-app-card bg-[linear-gradient(145deg,#fbfef9,#f3f8ef)] text-center [&_strong]:text-card-title [&_p]:m-0 [&_p]:max-w-[300px] [&_p]:text-muted [&_p]:text-secondary [&_p]:leading-[1.55]';
+const drawerSection = 'min-w-0 p-[13px] border border-border rounded-[14px] bg-[#fbfcfa]';
+const drawerSectionHeader = 'flex items-center justify-between gap-control';
+const drawerSectionCount = 'min-w-[25px] h-[25px] grid place-items-center rounded-[8px] bg-brand-soft text-[#397708] text-badge';
+const drawerPriorityTones = Object.freeze({
+  high: 'border-l-danger',
+  medium: 'border-l-[#f59e0b]',
+  low: 'border-l-[#8db96b]',
+});
+const drawerPriorityBadgeTones = Object.freeze({
+  high: 'bg-[#ffeded] text-[#b64040]',
+  medium: 'bg-[#fff4df] text-[#99600a]',
+  low: 'bg-[#edf6e5] text-[#4a8f0d]',
+});
 
 function AiSparklesIcon() {
   return (
@@ -98,27 +117,27 @@ function SprintAiAnalysis({ state, open, onOpen, onClose }) {
         aria-labelledby="sprint-ai-title"
         aria-hidden={!open}
       >
-        <header className="react-ai-drawer__header">
+        <header className={drawerHeader}>
           <div>
-            <span>Assistant de pilotage</span>
-            <h2 id="sprint-ai-title"><BrainCircuit size={19} strokeWidth={1.9} aria-hidden="true" /> Synthèse IA du sprint</h2>
+            <span className={drawerEyebrow}>Assistant de pilotage</span>
+            <h2 className={drawerTitle} id="sprint-ai-title"><BrainCircuit size={19} strokeWidth={1.9} aria-hidden="true" /> Synthèse IA du sprint</h2>
           </div>
-          <button ref={closeRef} type="button" onClick={closeDrawer} aria-label="Fermer l'analyse IA">
+          <button className={drawerClose} ref={closeRef} type="button" onClick={closeDrawer} aria-label="Fermer l'analyse IA">
             <AppIcon name="close" size={18} />
           </button>
         </header>
 
-        <div className="react-ai-drawer__content">
+        <div className={drawerContent}>
           {!state.available && (
-            <div className="react-ai-drawer__empty">
-              <AppIcon name="info" size={20} />
+            <div className={`react-ai-drawer__empty ${drawerState}`}>
+              <AppIcon className="text-[#4a8f0d]" name="info" size={20} />
               <div><strong>Analyse indisponible</strong><p>Sélectionnez un seul sprint pour demander une interprétation IA.</p></div>
             </div>
           )}
 
           {state.available && state.status === 'idle' && (
-            <div className="react-ai-drawer__intro">
-              <span aria-hidden="true"><BrainCircuit size={22} strokeWidth={1.8} /></span>
+            <div className={`react-ai-drawer__intro ${drawerState}`}>
+              <span className="size-[45px] grid place-items-center rounded-[14px] bg-brand-soft text-[21px]" aria-hidden="true"><BrainCircuit size={22} strokeWidth={1.8} /></span>
               <strong>Prête à analyser ce sprint</strong>
               <p>L’assistant interprète les KPI, alertes et priorités déjà calculés.</p>
               <button type="button" onClick={state.generate}>Générer l’analyse</button>
@@ -128,8 +147,8 @@ function SprintAiAnalysis({ state, open, onOpen, onClose }) {
           {loading && <AiAnalysisSkeleton />}
 
           {state.available && state.status === 'error' && (
-            <div className="react-ai-drawer__error" role="alert">
-              <AppIcon name="alert" size={21} />
+            <div className={`react-ai-drawer__error ${drawerState} border-[#efcaca] bg-[#fff8f8]`} role="alert">
+              <AppIcon className="text-danger" name="alert" size={21} />
               <strong>Impossible de générer l’analyse IA.</strong>
               <p>Le service est temporairement indisponible. Vous pouvez réessayer sans quitter ce panneau.</p>
               <button type="button" onClick={state.generate} disabled={loading}>Réessayer</button>
@@ -137,43 +156,44 @@ function SprintAiAnalysis({ state, open, onOpen, onClose }) {
           )}
 
           {state.status === 'success' && state.analysis && (
-            <div className="react-ai-drawer__result" aria-live="polite">
-              <article className="react-ai-drawer__summary">
-                <span>Synthèse</span>
-                <p>{state.analysis.summary}</p>
+            <div className="react-ai-drawer__result grid gap-[12px]" aria-live="polite">
+              <article className="p-content border border-[#d4e7c4] border-l-4 border-l-brand rounded-[13px] bg-[#f7fcf3]">
+                <span className="text-[#4a8f0d] text-label font-extrabold tracking-[0.07em] uppercase">Synthèse</span>
+                <p className="mt-[7px] mb-0 text-foreground text-body leading-[1.6]">{state.analysis.summary}</p>
               </article>
 
-              <section className="react-ai-drawer__section">
-                <header><div><span>Points d’attention</span><h3>Signaux à surveiller</h3></div><strong>{state.analysis.attentionPoints.length}</strong></header>
+              <section className={drawerSection}>
+                <header className={drawerSectionHeader}><div><span className="text-[#4a8f0d] text-label font-extrabold tracking-[0.07em] uppercase">Points d’attention</span><h3 className="mt-[3px] mb-0 text-card-title">Signaux à surveiller</h3></div><strong className={drawerSectionCount}>{state.analysis.attentionPoints.length}</strong></header>
                 {state.analysis.attentionPoints.length ? (
-                  <div className="react-ai-drawer__list">
+                  <div className="mt-control grid gap-compact">
                     {state.analysis.attentionPoints.map((item) => (
-                      <article key={item.id} className={`react-ai-drawer__item react-ai-drawer__item--${item.level}`}>
-                        <div><strong>{item.title}</strong><span>{levelLabels[item.level]}</span></div>
-                        <p>{item.explanation}</p>
+                      <article key={item.id} className={`p-[11px] border border-border border-l-[3px] rounded-[11px] bg-surface ${drawerPriorityTones[item.level] || drawerPriorityTones.low}`}>
+                        <div className="flex items-start justify-between gap-compact"><strong className="text-secondary">{item.title}</strong><span className={`shrink-0 px-[6px] py-[3px] rounded-pill text-small font-[750] ${drawerPriorityBadgeTones[item.level] || drawerPriorityBadgeTones.low}`}>{levelLabels[item.level]}</span></div>
+                        <p className="mt-[5px] mb-0 text-muted text-secondary leading-normal">{item.explanation}</p>
                       </article>
                     ))}
                   </div>
-                ) : <p className="react-ai-drawer__none">Aucun point d’attention supplémentaire identifié.</p>}
+                ) : <p className="mt-control mb-0 p-[11px] border border-dashed border-border rounded-control text-muted text-secondary">Aucun point d’attention supplémentaire identifié.</p>}
               </section>
 
-              <section className="react-ai-drawer__section">
-                <header><div><span>Actions suggérées</span><h3>Prochaines décisions</h3></div><strong>{state.analysis.suggestedActions.length}</strong></header>
+              <section className={drawerSection}>
+                <header className={drawerSectionHeader}><div><span className="text-[#4a8f0d] text-label font-extrabold tracking-[0.07em] uppercase">Actions suggérées</span><h3 className="mt-[3px] mb-0 text-card-title">Prochaines décisions</h3></div><strong className={drawerSectionCount}>{state.analysis.suggestedActions.length}</strong></header>
                 {state.analysis.suggestedActions.length ? (
-                  <ol className="react-ai-drawer__actions">
+                  <ol className="mt-control grid list-none gap-compact p-0">
                     {state.analysis.suggestedActions.map((item, index) => (
-                      <li key={`${item.priority}-${index}`}>
-                        <span>{index + 1}</span>
-                        <div><strong>{item.action}</strong><p>{item.reason}</p><small className={`is-${item.priority}`}>{levelLabels[item.priority]}</small></div>
+                      <li className="grid grid-cols-[28px_minmax(0,1fr)] items-start gap-[9px] p-[11px] border border-border rounded-[11px] bg-surface" key={`${item.priority}-${index}`}>
+                        <span className="size-7 grid place-items-center rounded-compact bg-brand-soft text-[#397708] text-badge font-extrabold">{index + 1}</span>
+                        <div><strong className="text-secondary">{item.action}</strong><p className="mt-[5px] mb-0 text-muted text-secondary leading-normal">{item.reason}</p><small className={`mt-[6px] inline-block px-[6px] py-[3px] rounded-pill text-small font-[750] ${drawerPriorityBadgeTones[item.priority] || drawerPriorityBadgeTones.low}`}>{levelLabels[item.priority]}</small></div>
                       </li>
                     ))}
                   </ol>
-                ) : <p className="react-ai-drawer__none">Aucune action supplémentaire suggérée.</p>}
+                ) : <p className="mt-control mb-0 p-[11px] border border-dashed border-border rounded-control text-muted text-secondary">Aucune action supplémentaire suggérée.</p>}
               </section>
 
-              <footer>
-                <span>L’analyse IA interprète les données disponibles et ne remplace pas la décision du responsable projet.</span>
+              <footer className="flex items-center justify-between gap-[12px] px-px pt-[3px] pb-px max-[480px]:items-stretch max-[480px]:flex-col">
+                <span className="text-muted text-small leading-[1.45]">L’analyse IA interprète les données disponibles et ne remplace pas la décision du responsable projet.</span>
                 <button
+                  className="shrink-0 max-[480px]:w-full"
                   type="button"
                   onClick={state.generate}
                   disabled={loading}

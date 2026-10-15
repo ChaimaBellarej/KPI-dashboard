@@ -1,5 +1,12 @@
 import BurndownChart from './BurndownChart';
 import BurndownEmpty from './BurndownEmpty';
+import {
+  chartCardClass,
+  chartEyebrowClass,
+  chartHeadingClass,
+  chartMetaClass,
+  chartTitleClass,
+} from '../charts/chartClasses';
 
 function BurndownSection({ state, selectedSprint, scope }) {
   const title = selectedSprint
@@ -8,12 +15,12 @@ function BurndownSection({ state, selectedSprint, scope }) {
   const trackedDays = state.data?.trackedDays || 0;
 
   return (
-    <article className="react-chart-card react-burndown-card">
-      <header className="react-chart-card__heading">
-        <div><span>Trajectoire {scope === 'All' ? 'globale' : scope}</span><h3>{title}</h3></div>
+    <article className={`${chartCardClass} react-burndown-card col-span-full min-h-[258px] max-[700px]:min-h-0`}>
+      <header className={chartHeadingClass}>
+        <div><span className={chartEyebrowClass}>Trajectoire {scope === 'All' ? 'globale' : scope}</span><h3 className={chartTitleClass}>{title}</h3></div>
         {state.status === 'loading'
-          ? <strong>Chargement…</strong>
-          : <strong>{trackedDays} jour{trackedDays > 1 ? 's' : ''} suivi{trackedDays > 1 ? 's' : ''}</strong>}
+          ? <strong className={chartMetaClass}>Chargement…</strong>
+          : <strong className={chartMetaClass}>{trackedDays} jour{trackedDays > 1 ? 's' : ''} suivi{trackedDays > 1 ? 's' : ''}</strong>}
       </header>
       {state.status === 'loading' && <div className="react-burndown-loading" role="status"><span className="react-spinner" /><p>Lecture de l’historique…</p></div>}
       {state.status === 'error' && <BurndownEmpty message={state.error} />}

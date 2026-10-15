@@ -1,12 +1,14 @@
 import AppIcon from '../AppIcon';
 import NotificationItem from './NotificationItem';
 
+const alertCountBadge = 'min-w-[27px] h-[27px] grid place-items-center px-[7px] rounded-pill bg-brand-soft text-[#397708] text-button';
+
 function NotificationPanel({ alerts, context, loading, error, onSelect, onNavigate }) {
   return (
     <section className="react-notification-panel" id="active-alerts-panel" aria-label="Centre d’alertes">
       <header>
         <div><span>Situations actives</span><h2>Notifications</h2></div>
-        {!loading && !error && <strong>{alerts.length}</strong>}
+        {!loading && !error && <strong className={alertCountBadge}>{alerts.length}</strong>}
       </header>
       {context && <p className="react-notification-context">{[context.epic, context.sprint, context.scope].filter(Boolean).join(' · ')}</p>}
       <div className="react-notification-list">

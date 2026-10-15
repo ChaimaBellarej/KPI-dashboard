@@ -1,13 +1,13 @@
 import AppIcon from '../AppIcon';
+import { analysisEyebrow, analysisSection, analysisSectionCopy, analysisSectionHeader, analysisSectionTitle, analysisUnavailable } from './analysisClasses';
 
 const levels = Object.freeze(['high', 'medium', 'low']);
 const labels = Object.freeze({ high: 'Fort', medium: 'Moyen', low: 'Faible' });
-
 function ImpactUrgencyMatrix({ matrix, selectionLabel, onOpenItem }) {
   return (
-    <section className="react-analysis-section" aria-labelledby="react-analysis-matrix-title">
-      <header><div><span>Priorisation</span><h2 id="react-analysis-matrix-title">Matrice Impact × Urgence</h2></div><p>Les éléments en haut à droite nécessitent une action immédiate.</p></header>
-      {!matrix.available ? <div className="react-analysis-unavailable"><AppIcon name="info" size={18} /><div><strong>Matrice détaillée indisponible</strong><p>Les tickets et bugs détaillés ne sont pas disponibles pour {selectionLabel}.</p></div></div> : (
+    <section className={analysisSection} aria-labelledby="react-analysis-matrix-title">
+      <header className={analysisSectionHeader}><div><span className={analysisEyebrow}>Priorisation</span><h2 className={analysisSectionTitle} id="react-analysis-matrix-title">Matrice Impact × Urgence</h2></div><p className={analysisSectionCopy}>Les éléments en haut à droite nécessitent une action immédiate.</p></header>
+      {!matrix.available ? <div className={`react-analysis-unavailable ${analysisUnavailable}`}><AppIcon name="info" size={18} /><div><strong>Matrice détaillée indisponible</strong><p>Les tickets et bugs détaillés ne sont pas disponibles pour {selectionLabel}.</p></div></div> : (
         <div className="react-analysis-matrix" role="table" aria-label="Matrice Impact par Urgence">
           <div className="react-analysis-matrix__corner" /><div className="react-analysis-matrix__column">Faible</div><div className="react-analysis-matrix__column">Moyenne</div><div className="react-analysis-matrix__column">Forte</div>
           {levels.map((impact) => [<div className="react-analysis-matrix__row" key={`${impact}-label`}>{labels[impact]}</div>, ...['low', 'medium', 'high'].map((urgency) => {

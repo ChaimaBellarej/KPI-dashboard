@@ -26,7 +26,7 @@ function ProtectedLayout({ activePage, appVersion, user, onNavigate, onLogout, c
   }, [collapsed]);
 
   return (
-    <div className={`react-app-shell${collapsed ? ' react-app-shell--collapsed' : ''}`}>
+    <div className={`react-app-shell h-screen grid grid-cols-[var(--sidebar-width)_minmax(0,1fr)] overflow-hidden bg-background transition-[grid-template-columns] duration-[250ms] ease-[ease] ${collapsed ? 'react-app-shell--collapsed [--sidebar-width:var(--sidebar-collapsed-width)]' : '[--sidebar-width:var(--sidebar-expanded-width)]'}`}>
       <Sidebar
         activePage={activePage}
         appVersion={appVersion}
@@ -34,9 +34,9 @@ function ProtectedLayout({ activePage, appVersion, user, onNavigate, onLogout, c
         onToggleCollapsed={() => setCollapsed((current) => !current)}
         onNavigate={onNavigate}
       />
-      <div className="react-main-area">
+      <div className="min-w-0 flex flex-col overflow-hidden">
         <Header activePage={activePage} user={user} onNavigate={onNavigate} onLogout={onLogout} />
-        <main className={`react-page-content react-page-content--${activePage}`} aria-live="polite">{children}</main>
+        <main className={`react-page-content react-page-content--${activePage}`} aria-live="polite"><div className="ui-page-transition" key={activePage}>{children}</div></main>
       </div>
     </div>
   );
