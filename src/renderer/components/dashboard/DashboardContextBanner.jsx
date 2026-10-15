@@ -62,15 +62,16 @@ function getSprintTone(sprint) {
   return { state: state || 'État non renseigné', tone: 'neutral' };
 }
 
-const sprintTag = 'max-w-full inline-flex items-center gap-[7px] overflow-hidden py-[6px] px-[12px] border rounded-pill text-label leading-none whitespace-nowrap';
+const statusPill = 'inline-flex items-center gap-[5px] py-[3px] px-[8px] border rounded-pill text-badge font-bold leading-none whitespace-nowrap normal-case tracking-normal';
 const sprintTones = Object.freeze({
   positive: 'border-[#cfe5bd] bg-[#f7fbf3] text-[#285f04]',
   warning: 'border-[#e5dfb9] bg-[#fbfcf6] text-[#765d0b]',
   neutral: 'border-border bg-[#f8faf6] text-muted',
 });
-const contextPanel = 'react-dashboard-context overflow-hidden p-[20px] border border-[#dce9d1] rounded-app-panel bg-surface shadow-app-panel max-[900px]:p-[18px] max-[620px]:p-[15px]';
-const contextFact = 'min-w-0 min-h-[84px] grid content-center gap-[5px] p-[14px] border border-[#dce9d1] rounded-[14px] bg-[#f8fbf5]';
-const contextFactLabel = 'flex items-center gap-[7px] text-muted text-secondary font-[650]';
+const contextPanel = 'react-dashboard-context overflow-hidden p-[20px] border border-[#dce9d1] rounded-app-panel bg-surface shadow-app-panel flex items-center justify-between gap-[24px] max-[1000px]:flex-col max-[1000px]:items-stretch max-[900px]:p-[18px] max-[620px]:p-[15px]';
+const contextFacts = 'react-dashboard-context__facts min-w-0 flex-[1.7_1_0] grid grid-cols-[minmax(0,1.15fr)_minmax(0,1.4fr)_minmax(0,0.7fr)_minmax(0,0.6fr)] m-0 border border-border rounded-[16px] bg-[#f7f9f5] max-[1000px]:flex-none max-[1000px]:grid-cols-2 max-[620px]:grid-cols-1';
+const contextFact = 'min-w-0 content-start grid gap-[8px] px-[18px] py-[15px] border-l border-border first:border-l-0 max-[1000px]:[&:nth-child(odd)]:border-l-0 max-[1000px]:[&:nth-child(n+3)]:border-t max-[620px]:border-l-0 max-[620px]:[&:nth-child(n+2)]:border-t';
+const contextFactLabel = 'm-0 flex items-center gap-[7px] text-muted text-label font-bold tracking-[0.06em] uppercase leading-none';
 const contextFactValue = 'm-0 break-words text-foreground text-[14px] font-bold leading-[1.3]';
 const factIcon = 'shrink-0 text-[#4a9d08]';
 
@@ -89,34 +90,29 @@ function DashboardContextBanner({ data, context, metrics, synchronizedAt }) {
   const scopeLabel = context.scope === 'All' ? 'Global' : context.scope;
   const sprintDuration = getSprintDuration(sprints);
   const lastRefresh = formatDateTime(synchronizedAt);
+  const sprintStates = sprints.map(getSprintTone);
+  const sharedState = sprintStates.length && sprintStates.every((item) => item.state === sprintStates[0].state)
+    ? sprintStates[0]
+    : null;
 
   return (
     <section className={contextPanel} aria-labelledby="react-dashboard-context-title">
-      <div className="react-dashboard-context__main grid grid-cols-[46px_minmax(0,1fr)] items-start gap-[14px] max-[620px]:grid-cols-[42px_minmax(0,1fr)] max-[620px]:gap-control">
-        <span className="size-[46px] grid place-items-center rounded-[13px] bg-brand-soft text-[#397708] max-[620px]:size-[42px]" aria-hidden="true"><AppIcon name="dashboard" size={20} /></span>
-        <div className="min-w-0">
-          <div className="react-dashboard-context__eyebrow flex flex-wrap items-center gap-[5px] text-[#287800] text-secondary font-extrabold tracking-[0.055em] uppercase">
-            {projectKey && <span>{projectKey}</span>}
-            {projectKey && <span aria-hidden="true">·</span>}
-            <span>{scopeLabel}</span>
-          </div>
-          <h2 className="mt-[3px] mb-0 break-words text-[20px] leading-[1.18] tracking-[-0.025em] max-[620px]:text-section-title" id="react-dashboard-context-title">{sprintLabel}</h2>
-          <p className="mt-[6px] mb-0 flex flex-wrap items-baseline gap-[7px] text-muted text-body leading-[1.4]"><strong className="text-[#287800] text-label tracking-[0.055em] uppercase">Epic</strong>{epicLabel}</p>
+      <div className="react-dashboard-context__main min-w-0 flex-[1_1_0]">
+        <div className="react-dashboard-context__eyebrow flex flex-wrap items-center gap-[5px] text-[#287800] text-secondary font-extrabold tracking-[0.055em] uppercase">
+          {projectKey && <span>{projectKey}</span>}
+          {projectKey && <span aria-hidden="true">·</span>}
+          <span>{scopeLabel}</span>
+          {sharedState && <span className={`${statusPill} ${sprintTones[sharedState.tone] || sprintTones.neutral} ml-[5px]`}><i className="size-[6px] shrink-0 rounded-full bg-current" aria-hidden="true" />{sharedState.state}</span>}
         </div>
+        <h2 className="mt-[6px] mb-0 break-words text-[26px] leading-[1.15] tracking-[-0.03em] max-[620px]:text-[22px]" id="react-dashboard-context-title">{sprintLabel}</h2>
+        <p className="mt-[8px] mb-0 flex flex-wrap items-baseline gap-[5px] text-muted text-body leading-[1.4]"><strong className="text-muted text-body font-normal">Epic ·</strong>{epicLabel}</p>
       </div>
 
-      <div className="react-dashboard-context__sprints mt-[14px] flex flex-wrap items-center gap-[7px]" aria-label="Sprints sélectionnés">
-        {sprints.map((sprint) => {
-          const sprintTone = getSprintTone(sprint);
-          return <span className={`${sprintTag} ${sprintTones[sprintTone.tone] || sprintTones.neutral}`} key={sprint.id}><i className="size-[8px] shrink-0 rounded-full bg-current" aria-hidden="true" /><strong className="overflow-hidden text-ellipsis">{sprint.name || sprint.id}</strong><small className="text-badge">{sprintTone.state}</small></span>;
-        })}
-      </div>
-
-      <dl className="react-dashboard-context__facts grid grid-cols-[1.15fr_1.3fr_0.65fr_0.58fr] gap-control m-0 mt-[17px] max-[1000px]:grid-cols-2 max-[620px]:grid-cols-1">
-        <div className={contextFact}><dt className={contextFactLabel}><AppIcon className={factIcon} name="folder" size={16} />Projet</dt><dd className={contextFactValue}>{projectName}</dd></div>
-        <div className={contextFact}><dt className={contextFactLabel}><AppIcon className={factIcon} name="calendar" size={16} />Période</dt><dd className={contextFactValue}>{getSprintPeriod(sprints)}</dd>{sprintDuration && <small className="text-muted text-small">{sprintDuration}</small>}</div>
-        <div className={contextFact}><dt className={contextFactLabel}><AppIcon className={factIcon} name="web" size={16} />Périmètre</dt><dd className={contextFactValue}>{scopeLabel}</dd></div>
-        <div className={`${contextFact} bg-[#eaf5df]`} title={lastRefresh ? `Dernière actualisation : ${lastRefresh}` : undefined}><dt className={`${contextFactLabel} text-[#397708]`}><AppIcon className={factIcon} name="ticket" size={16} />Tickets</dt><dd className="m-0 text-[#285f04] text-[24px] font-bold leading-none">{metrics.kpis.totalTickets}</dd></div>
+      <dl className={contextFacts}>
+        <div className={contextFact}><dt className={contextFactLabel}><AppIcon className={factIcon} name="folder" size={15} />Projet</dt><dd className={contextFactValue}>{projectName}</dd></div>
+        <div className={contextFact}><dt className={contextFactLabel}><AppIcon className={factIcon} name="calendar" size={15} />Période</dt><dd className={contextFactValue}>{getSprintPeriod(sprints)}{sprintDuration && <small className="block mt-[3px] text-muted text-small font-normal">{sprintDuration}</small>}</dd></div>
+        <div className={contextFact}><dt className={contextFactLabel}><AppIcon className={factIcon} name="web" size={15} />Périmètre</dt><dd className={contextFactValue}>{scopeLabel}</dd></div>
+        <div className={contextFact} title={lastRefresh ? `Dernière actualisation : ${lastRefresh}` : undefined}><dt className={contextFactLabel}><AppIcon className={factIcon} name="ticket" size={15} />Tickets</dt><dd className="m-0 text-[#285f04] text-[28px] font-bold leading-none">{metrics.kpis.totalTickets}</dd></div>
       </dl>
     </section>
   );
