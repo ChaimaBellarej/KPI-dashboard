@@ -5,26 +5,26 @@ import AppIcon from './AppIcon';
 const sidebarBase = 'react-sidebar relative z-[calc(var(--z-header)+10)] w-[var(--sidebar-width)] min-w-0 flex flex-col pt-[var(--sidebar-top-padding)] pb-[14px] bg-sidebar text-sidebar-foreground transition-[width,padding] duration-[250ms] ease-[ease]';
 const brandBase = 'react-brand shrink-0 basis-[calc(var(--app-header-height)-var(--sidebar-top-padding))] grid border-b border-border';
 const brandCopyBase = 'react-brand-copy min-w-0 grid gap-[3px] overflow-hidden whitespace-nowrap [transition:max-width_250ms_ease,opacity_180ms_ease,transform_250ms_ease]';
-const toggleBase = 'tw-button react-sidebar-toggle grid place-items-center self-center p-0 bg-surface text-muted font-sans cursor-pointer transition-[background-color,color,border-color] duration-200 ease hover:bg-brand-soft hover:text-[#397708] focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2';
+const toggleBase = 'tw-button react-sidebar-toggle absolute top-[calc(var(--app-header-height)/2)] -right-[13px] z-[3] size-[26px] grid place-items-center p-0 -translate-y-1/2 border border-border rounded-full bg-surface text-muted font-sans cursor-pointer shadow-[0_2px_6px_rgba(17,17,17,0.08)] transition-[background-color,color,border-color,box-shadow] duration-[200ms] ease hover:bg-brand hover:border-brand hover:text-white hover:shadow-[0_3px_10px_rgba(100,195,9,0.3)] focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2';
 const navItemBase = 'tw-button react-nav-item group relative isolate min-h-[42px] flex items-center border border-transparent text-[13px] font-sans font-[650] text-left cursor-pointer transition-[width,background-color,color,border-color,transform] duration-[220ms] ease-[ease] focus-visible:outline-2 focus-visible:outline-brand-hover focus-visible:outline-offset-2';
 
 function Sidebar({ activePage, appVersion, collapsed, onToggleCollapsed, onNavigate }) {
   return (
     <aside className={`${sidebarBase} ${collapsed ? '[--sidebar-inline-padding:11px] px-[11px]' : '[--sidebar-inline-padding:8px] px-2'}`} aria-label="Navigation principale">
-      <div className={`${brandBase} ${collapsed ? 'grid-cols-[30px_minmax(0,1fr)_20px] gap-0.5 mx-0 mb-5 py-2 px-0' : 'grid-cols-[36px_minmax(0,1fr)_28px] gap-[5px] mx-0.5 mb-5 pt-2 px-[3px] pb-3'}`}>
+      <div className={`${brandBase} ${collapsed ? 'grid-cols-[30px_0px] justify-center gap-0 mx-0 mb-5 py-2 px-0' : 'grid-cols-[36px_minmax(0,1fr)] gap-[10px] mx-0.5 mb-5 pt-2 px-[3px] pb-3'}`}>
         <img className={`${collapsed ? 'size-[30px] rounded-[9px]' : 'size-9 rounded-[13px]'} shrink-0 object-cover`} src={logoUrl} alt="Logo Com&Dev" />
         <div className={`${brandCopyBase} ${collapsed ? 'max-w-0 opacity-0 -translate-x-1 invisible' : 'max-w-[160px]'}`}><strong className="text-sidebar-foreground text-[15px]">Com&amp;Dev KPI</strong><span className="text-sidebar-muted text-[11px] tracking-[0.035em] uppercase">Pilotage des équipes</span></div>
-        <button
-          className={`${toggleBase} ${collapsed ? 'w-5 h-6 border-0 rounded-[9px]' : 'size-7 border border-border rounded-[9px]'}`}
-          type="button"
-          aria-label={collapsed ? 'Développer la barre latérale' : 'Réduire la barre latérale'}
-          aria-expanded={!collapsed}
-          title={collapsed ? 'Développer la barre latérale' : 'Réduire la barre latérale'}
-          onClick={onToggleCollapsed}
-        >
-          <AppIcon className={`react-sidebar-toggle-icon block transition-transform duration-[250ms] ease-[ease] ${collapsed ? '-rotate-90' : 'rotate-90'}`} name="chevronDown" size={17} />
-        </button>
       </div>
+      <button
+        className={toggleBase}
+        type="button"
+        aria-label={collapsed ? 'Déployer la barre latérale' : 'Réduire la barre latérale'}
+        aria-expanded={!collapsed}
+        title={collapsed ? 'Déployer la barre latérale' : 'Réduire la barre latérale'}
+        onClick={onToggleCollapsed}
+      >
+        <AppIcon className={`react-sidebar-toggle-icon block transition-transform duration-[250ms] ease-[ease] ${collapsed ? '-rotate-90' : 'rotate-90'}`} name="chevronDown" size={15} />
+      </button>
       <nav className="react-navigation grid gap-[5px] overflow-visible">
         <p className={`${collapsed ? 'hidden' : 'block'} mt-[7px] mx-[11px] mb-2 text-subtle text-[10px] font-[750] tracking-[0.1em] uppercase`}>Navigation</p>
         {navigationItems.map((item) => (
