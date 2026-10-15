@@ -4,8 +4,13 @@ import useActiveAlerts from '../hooks/useActiveAlerts';
 import AppIcon from './AppIcon';
 import NotificationBell from './notifications/NotificationBell';
 
-const avatarClass = 'react-avatar size-9 inline-grid place-items-center shrink-0 rounded-[11px] bg-[#171a17] text-white text-[11px] font-sans font-extrabold';
+const avatarClass = 'react-avatar size-9 inline-grid place-items-center shrink-0 rounded-full bg-[#171a17] text-white text-[11px] font-sans font-extrabold';
 const userMenuButton = 'tw-button w-full min-h-[39px] flex items-center gap-[10px] py-0 px-[10px] border-0 rounded-control bg-transparent text-muted text-[12px] font-sans font-[650] cursor-pointer hover:not-disabled:bg-background hover:not-disabled:text-foreground focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-wait';
+
+function formatToday() {
+  const text = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 function getInitials(user) {
   const source = String(user?.displayName || user?.username || 'A').trim();
@@ -69,11 +74,15 @@ function Header({ activePage, user, onNavigate, onLogout }) {
   return (
     <header className="relative z-[var(--z-header)] h-app-header min-h-app-header flex items-center justify-between gap-panel py-2 px-[30px] border-b border-[rgba(225,229,220,0.88)] bg-[rgba(247,249,245,0.88)] backdrop-blur-[16px] max-[700px]:px-[18px]">
       <div>
-        <span className="text-[#4a8f0d] text-secondary font-[750] tracking-[0.08em] uppercase">Espace de pilotage</span>
-        <h1 key={activePage} className="ui-enter mt-[3px] mb-0.5 text-page-title leading-[1.2] tracking-[-0.025em] max-[700px]:text-[19px]">{currentPage.label}</h1>
+        <div className="flex items-center gap-[7px] text-secondary">
+          <span className="text-[#4a8f0d] font-[750] tracking-[0.08em] uppercase">Espace de pilotage</span>
+          <span className="text-subtle max-[700px]:hidden" aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-[5px] text-muted font-medium max-[700px]:hidden"><AppIcon name="calendar" size={13} />{formatToday()}</span>
+        </div>
+        <h1 key={activePage} className="ui-enter mt-[3px] mb-0.5 text-[26px] font-extrabold leading-[1.2] tracking-[-0.03em] max-[700px]:text-[19px]">{currentPage.label}</h1>
         <p className="m-0 text-muted text-page-subtitle leading-[1.55] max-[700px]:hidden">{currentPage.description}</p>
       </div>
-      <div className="min-w-0 flex items-center gap-[10px] max-[700px]:gap-[7px]">
+      <div className="react-header-capsule min-w-0 flex items-center gap-[6px] p-[5px] border border-border rounded-[20px] bg-surface shadow-[0_2px_8px_rgba(17,17,17,0.03)]">
         <div className="react-notification-area relative z-[var(--z-user-dropdown)] shrink-0" ref={notificationAreaRef}>
           <NotificationBell
             open={notificationsOpen}
@@ -86,8 +95,9 @@ function Header({ activePage, user, onNavigate, onLogout }) {
             onNavigate={navigateFromNotification}
           />
         </div>
+        <span className="w-px h-7 shrink-0 bg-border" aria-hidden="true" />
         <div className="relative z-[var(--z-user-dropdown)] shrink-0" ref={userAreaRef}>
-        <button className="tw-button min-h-12 flex items-center gap-[10px] py-[5px] pr-[9px] pl-1.5 border border-border rounded-[15px] bg-surface font-sans cursor-pointer shadow-[0_5px_18px_rgba(17,17,17,0.035)] transition-[border-color,box-shadow,transform] duration-[150ms] hover:border-[#d6ddcf] hover:shadow-[0_8px_22px_rgba(17,17,17,0.06)] focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2" type="button" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => { setNotificationsOpen(false); setMenuOpen((open) => !open); }}>
+        <button className="tw-button min-h-[42px] flex items-center gap-[10px] py-[3px] pr-[10px] pl-[5px] border-0 rounded-[15px] bg-transparent font-sans cursor-pointer transition-[background-color] duration-[150ms] hover:bg-[#f7f9f5] focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2" type="button" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => { setNotificationsOpen(false); setMenuOpen((open) => !open); }}>
           <span className={avatarClass} aria-hidden="true">{getInitials(user)}</span>
           <span className="min-w-[110px] grid gap-0.5 text-left max-[700px]:hidden"><strong className="text-[12px]">{displayName}</strong><small className="text-muted text-[10px]">Administrateur</small></span>
           <AppIcon name="chevronDown" size={17} />
