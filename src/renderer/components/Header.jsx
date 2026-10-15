@@ -8,7 +8,7 @@ const avatarClass = 'react-avatar size-9 inline-grid place-items-center shrink-0
 const userMenuButton = 'tw-button w-full min-h-[39px] flex items-center gap-[10px] py-0 px-[10px] border-0 rounded-control bg-transparent text-muted text-[12px] font-sans font-[650] cursor-pointer hover:not-disabled:bg-background hover:not-disabled:text-foreground focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-wait';
 
 function formatToday() {
-  const text = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+  const text = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date());
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -74,13 +74,11 @@ function Header({ activePage, user, onNavigate, onLogout }) {
   return (
     <header className="relative z-[var(--z-header)] h-app-header min-h-app-header flex items-center justify-between gap-panel py-2 px-[30px] border-b border-[rgba(225,229,220,0.88)] bg-[rgba(247,249,245,0.88)] backdrop-blur-[16px] max-[700px]:px-[18px]">
       <div>
-        <div className="flex items-center gap-[7px] text-secondary">
-          <span className="text-[#4a8f0d] font-[750] tracking-[0.08em] uppercase">Espace de pilotage</span>
-          <span className="text-subtle max-[700px]:hidden" aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-[5px] text-muted font-medium max-[700px]:hidden"><AppIcon name="calendar" size={13} />{formatToday()}</span>
+        <div className="flex items-center gap-[10px]">
+          <h1 key={activePage} className="ui-enter m-0 text-[24px] font-semibold leading-[1.25] tracking-[-0.025em] max-[700px]:text-[19px]">{currentPage.label}</h1>
+          <span className="inline-flex items-center gap-[5px] py-[4px] px-[9px] rounded-pill bg-brand-soft text-[#397708] text-secondary font-[650] leading-none whitespace-nowrap max-[700px]:hidden"><AppIcon name="calendar" size={12} />{formatToday()}</span>
         </div>
-        <h1 key={activePage} className="ui-enter mt-[3px] mb-0.5 text-[26px] font-extrabold leading-[1.2] tracking-[-0.03em] max-[700px]:text-[19px]">{currentPage.label}</h1>
-        <p className="m-0 text-muted text-page-subtitle leading-[1.55] max-[700px]:hidden">{currentPage.description}</p>
+        <p className="mt-[5px] mb-0 text-muted text-page-subtitle leading-[1.55] max-[700px]:hidden">{currentPage.description}</p>
       </div>
       <div className="react-header-capsule min-w-0 flex items-center gap-[6px] p-[5px] border border-border rounded-[20px] bg-surface shadow-[0_2px_8px_rgba(17,17,17,0.03)]">
         <div className="react-notification-area relative z-[var(--z-user-dropdown)] shrink-0" ref={notificationAreaRef}>
