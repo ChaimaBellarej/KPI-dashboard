@@ -1,4 +1,5 @@
 const dimensions = Object.freeze({ width: 640, height: 180, left: 44, right: 14, top: 14, bottom: 30 });
+const remainingBadge = 'ml-auto px-compact py-[5px] rounded-[8px] text-[9px] max-[700px]:ml-0 max-[700px]:w-full max-[700px]:text-center';
 
 function formatDate(value) {
   if (!value) return '';
@@ -38,8 +39,8 @@ function BurndownChart({ burndown, scope }) {
   const lastRemaining = burndown.actual.at(-1).remaining;
 
   return (
-    <div className="react-burndown-chart">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Burndown ${scope === 'All' ? 'global' : scope}`}>
+    <div className="react-burndown-chart min-w-0 mt-control">
+      <svg className="w-full min-h-[168px] overflow-visible max-[700px]:min-h-[145px]" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Burndown ${scope === 'All' ? 'global' : scope}`}>
         <g className="react-burndown-grid">
           {grid.map((line, index) => <g key={`${line.value}-${index}`}><line x1={left} y1={line.y} x2={width - right} y2={line.y} /><text x={left - 9} y={line.y + 4}>{line.value}</text></g>)}
         </g>
@@ -67,10 +68,10 @@ function BurndownChart({ burndown, scope }) {
           </text>
         ))}
       </svg>
-      <div className="react-burndown-legend">
-        <span className="is-actual"><i />{actualLabel}</span>
-        {burndown.ideal.length >= 2 && <span className="is-ideal"><i />Trajectoire idéale</span>}
-        <strong className={lastRemaining > 0 ? 'is-warning' : 'is-stable'}>{lastRemaining} points restants</strong>
+      <div className="react-burndown-legend mt-[6px] flex flex-wrap items-center gap-4 text-muted text-[9px]">
+        <span className="is-actual inline-flex items-center gap-[6px]"><i className="h-0.5 w-[18px] rounded-pill bg-brand" />{actualLabel}</span>
+        {burndown.ideal.length >= 2 && <span className="is-ideal inline-flex items-center gap-[6px]"><i className="h-0 w-[18px] rounded-pill border-t border-dashed border-subtle" />Trajectoire idéale</span>}
+        <strong className={`${remainingBadge} ${lastRemaining > 0 ? 'bg-[#fff4df] text-[#a45e0b]' : 'bg-brand-soft text-[#4a8f0d]'}`}>{lastRemaining} points restants</strong>
       </div>
     </div>
   );

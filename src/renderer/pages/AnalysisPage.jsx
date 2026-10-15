@@ -17,6 +17,14 @@ import useSprintAiAnalysis from '../hooks/useSprintAiAnalysis';
 import { buildAnalysisAlertDetail, buildAnalysisMetrics, buildMatrixItemDetail } from '../services/analysisMetrics';
 import { calculateDashboardMetrics } from '../services/dashboardMetrics';
 
+const retryButton = 'tw-button px-[11px] py-compact border border-border rounded-compact bg-surface font-sans text-foreground text-button font-[750] cursor-pointer';
+const sourceBadge = 'shrink-0 px-[9px] py-[7px] border border-[#d4e7c4] rounded-compact bg-[#f5faef] text-[#397708] text-badge transition-colors duration-[180ms] max-[700px]:self-start';
+const statePanel = 'min-h-[260px] flex items-center justify-center gap-[14px] p-[28px] border border-border rounded-app-panel bg-surface shadow-app-panel';
+const stateIcon = 'size-10 grid place-items-center shrink-0 rounded-[12px] bg-brand-soft text-[#397708] text-[0] tracking-normal';
+const errorIcon = 'bg-[#fff0f0] text-[#c14343]';
+const stateTitle = 'm-0 text-section-title';
+const stateCopy = 'mt-[5px] mb-0 text-muted text-body';
+
 function AnalysisPage() {
   const [activeDetail, setActiveDetail] = useState(null);
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
@@ -55,16 +63,16 @@ function AnalysisPage() {
   };
 
   if (loading || thresholdState.loading) return <LoadingSkeleton variant="analysis" label="Chargement de l’analyse" />;
-  if (error) return <section className="react-analysis-state" role="alert"><span className="react-state-icon react-state-icon--error" aria-hidden="true"><AppIcon name="alert" size={20} /></span><div><h2>Analyse indisponible</h2><p>{error}</p></div><button type="button" onClick={reload}>Réessayer</button></section>;
-  if (!data?.epics.length || !data?.sprints.length) return <section className="react-analysis-state"><span className="react-state-icon" aria-hidden="true"><AppIcon name="analysis" size={20} /></span><div><h2>Aucune analyse disponible</h2><p>Un Epic et un sprint sont nécessaires pour calculer les indicateurs.</p></div></section>;
-  if (calculationError || !analysis) return <section className="react-analysis-state" role="alert"><span className="react-state-icon react-state-icon--error" aria-hidden="true"><AppIcon name="alert" size={20} /></span><div><h2>Calcul de l’analyse indisponible</h2><p>Les données reçues ne permettent pas de calculer les risques.</p></div></section>;
+  if (error) return <section className={statePanel} role="alert"><span className={`${stateIcon} ${errorIcon}`} aria-hidden="true"><AppIcon name="alert" size={20} /></span><div><h2 className={stateTitle}>Analyse indisponible</h2><p className={stateCopy}>{error}</p></div><button className={retryButton} type="button" onClick={reload}>Réessayer</button></section>;
+  if (!data?.epics.length || !data?.sprints.length) return <section className={statePanel}><span className={stateIcon} aria-hidden="true"><AppIcon name="analysis" size={20} /></span><div><h2 className={stateTitle}>Aucune analyse disponible</h2><p className={stateCopy}>Un Epic et un sprint sont nécessaires pour calculer les indicateurs.</p></div></section>;
+  if (calculationError || !analysis) return <section className={statePanel} role="alert"><span className={`${stateIcon} ${errorIcon}`} aria-hidden="true"><AppIcon name="alert" size={20} /></span><div><h2 className={stateTitle}>Calcul de l’analyse indisponible</h2><p className={stateCopy}>Les données reçues ne permettent pas de calculer les risques.</p></div></section>;
 
   const sprintLabel = analysis.metrics.selectedSprints.map((sprint) => sprint.name || sprint.id).join(' · ');
   const contextLabel = `${sprintLabel || 'Sprint indisponible'} · ${filters.context.scope === 'All' ? 'Global' : filters.context.scope}`;
   return (
-    <section className="react-analysis-page animate-page-enter">
+    <section className="react-analysis-page animate-page-enter grid gap-content pb-compact max-[700px]:gap-[11px]">
       <AnalysisFilters data={data} context={filters.context} availableSprints={filters.availableSprints} actions={filters} />
-      <header className="react-analysis-banner"><div><span>{analysis.metrics.selectedEpic?.key || 'Epic'} · {filters.context.scope === 'All' ? 'Global' : filters.context.scope}</span><h1>Analyse décisionnelle</h1><p>{sprintLabel} · risques, évolutions et priorités du périmètre actif.</p></div><strong>{data.source === 'jira' ? 'Données Jira + GitHub' : 'Analyse de simulation'}</strong></header>
+      <header className="react-analysis-banner flex items-center justify-between gap-section px-[18px] py-[17px] border border-border rounded-app-panel bg-surface shadow-app-panel max-[700px]:items-start max-[700px]:flex-col"><div><span className="text-[#4a8f0d] text-label font-extrabold tracking-[0.08em] uppercase">{analysis.metrics.selectedEpic?.key || 'Epic'} · {filters.context.scope === 'All' ? 'Global' : filters.context.scope}</span><h1 className="mt-[5px] mb-0 text-page-title tracking-[-0.025em]">Analyse décisionnelle</h1><p className="mt-[5px] mb-0 text-muted text-body">{sprintLabel} · risques, évolutions et priorités du périmètre actif.</p></div><strong className={sourceBadge}>{data.source === 'jira' ? 'Données Jira + GitHub' : 'Analyse de simulation'}</strong></header>
       <RiskSummary analysis={analysis} scope={filters.context.scope} />
       <SprintComparison variations={analysis.variations} comparisonLabel={analysis.comparisonLabel} loading={historyState.status === 'loading'} />
       <PlatformComparison key={`platform-${contextKey}`} platforms={analysis.platforms} activeScope={filters.context.scope} />

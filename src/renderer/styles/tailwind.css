@@ -1,0 +1,58 @@
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme inline {
+  --color-brand: var(--accent);
+  --color-brand-hover: var(--accent-hover);
+  --color-brand-soft: var(--accent-soft);
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-foreground: var(--text);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-danger: var(--danger);
+  --color-sidebar: var(--sidebar-background);
+  --color-sidebar-surface: var(--sidebar-surface);
+  --color-sidebar-foreground: var(--sidebar-text);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-skeleton-base: var(--ai-skeleton-base);
+  --color-skeleton-highlight: var(--ai-skeleton-highlight);
+
+  --font-sans: var(--font-family-app);
+  --text-page-title: var(--font-page-title);
+  --text-page-subtitle: var(--font-page-subtitle);
+  --text-section-title: var(--font-section-title);
+  --text-card-title: var(--font-card-title);
+  --text-chart-title: var(--font-chart-title);
+  --text-body: var(--font-body);
+  --text-secondary: var(--font-secondary);
+  --text-label: var(--font-label);
+  --text-small: var(--font-small);
+  --text-badge: var(--font-badge);
+  --text-button: var(--font-button);
+  --text-kpi-value: var(--font-kpi-value);
+
+  --radius-app-panel: var(--radius-panel);
+  --radius-app-card: var(--radius-card);
+  --radius-control: 10px;
+  --radius-compact: 9px;
+  --radius-pill: 999px;
+
+  --shadow-app-panel: var(--shadow-panel);
+  --shadow-app-card-hover: var(--shadow-card-hover);
+  --shadow-modal: 0 24px 70px rgba(17, 17, 17, 0.14);
+
+  --spacing-compact: 8px;
+  --spacing-control: 10px;
+  --spacing-content: 14px;
+  --spacing-section: 18px;
+  --spacing-panel: 24px;
+  --spacing-app-header: var(--app-header-height);
+  --spacing-sidebar-expanded: var(--sidebar-expanded-width);
+  --spacing-sidebar-collapsed: var(--sidebar-collapsed-width);
+
+  --blur-modal: var(--modal-backdrop-blur);
+}

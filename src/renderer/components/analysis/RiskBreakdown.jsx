@@ -1,9 +1,13 @@
+const breakdownPanel = 'react-analysis-risk-breakdown p-content border border-border rounded-app-panel bg-[#f5faef] shadow-app-panel';
+const factorCard = 'grid grid-cols-[1fr_auto] gap-x-compact gap-y-[4px] p-[9px] border border-[#dce8d3] rounded-control bg-surface';
+const factorGrid = 'mt-control grid grid-cols-4 gap-[7px] max-[900px]:grid-cols-2 max-[480px]:grid-cols-1';
+
 function RiskBreakdown({ factors, score }) {
   return (
-    <section className="react-analysis-risk-breakdown" aria-label="Calcul du risque global">
-      <div className="react-analysis-risk-formula"><span>Facteurs cumulés</span><strong>{factors.reduce((total, factor) => total + factor.score, 0)}</strong><i>=</i><span>Score de risque</span><strong>{score} / 8</strong></div>
-      <div>{factors.map((factor) => <article key={factor.key}><small>{factor.label}</small><strong>{factor.score} point{factor.score > 1 ? 's' : ''}</strong><span>+{factor.score}</span></article>)}</div>
-      <p>Stable sous 2 points, À surveiller entre 2 et 3 points, Critique à partir de 4 points.</p>
+    <section className={breakdownPanel} aria-label="Calcul du risque global">
+      <div className="flex flex-wrap items-center gap-compact"><span className="text-muted text-secondary font-bold">Facteurs cumulés</span><strong className="text-[15px]">{factors.reduce((total, factor) => total + factor.score, 0)}</strong><i className="text-subtle not-italic">=</i><span className="text-muted text-secondary font-bold">Score de risque</span><strong className="text-[15px]">{score} / 8</strong></div>
+      <div className={factorGrid}>{factors.map((factor) => <article className={factorCard} key={factor.key}><small className="col-span-full text-muted text-small">{factor.label}</small><strong className="text-secondary">{factor.score} point{factor.score > 1 ? 's' : ''}</strong><span className="text-[#b04646] text-secondary font-extrabold">+{factor.score}</span></article>)}</div>
+      <p className="mt-control mb-0 text-muted text-small">Stable sous 2 points, À surveiller entre 2 et 3 points, Critique à partir de 4 points.</p>
     </section>
   );
 }

@@ -1,5 +1,13 @@
 import { useEffect, useRef } from 'react';
 import AppIcon from '../../AppIcon';
+
+const statusBadge = 'px-compact py-[4px] rounded-pill text-badge font-[750] not-italic whitespace-nowrap transition-colors duration-[180ms]';
+const statusTones = Object.freeze({
+  positive: 'bg-brand-soft text-[#3e7d0b]',
+  warning: 'bg-[#fff4df] text-[#99600a]',
+  danger: 'bg-[#fff0f0] text-[#c14343]',
+  neutral: 'bg-[#f3f5f1] text-muted',
+});
 import KpiVariation from '../KpiVariation';
 
 function KpiDetailsPanel({ card, onClose }) {
@@ -25,7 +33,7 @@ function KpiDetailsPanel({ card, onClose }) {
           <div className="react-kpi-details__value">
             <span id="react-kpi-details-title">{card.label}</span>
             <strong>{card.value}{card.unit && <small> {card.unit}</small>}</strong>
-            <i className={`react-kpi-status react-kpi-status--${card.details.state.tone}`}>{card.details.state.label}</i>
+            <i className={`${statusBadge} ${statusTones[card.details.state.tone] || statusTones.neutral}`}>{card.details.state.label}</i>
             <KpiVariation variation={card.variation} />
           </div>
           <p className="react-kpi-details__explanation">{card.details.explanation}</p>

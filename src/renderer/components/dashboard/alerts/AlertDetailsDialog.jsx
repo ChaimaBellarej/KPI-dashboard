@@ -1,6 +1,12 @@
 import { useEffect, useRef } from 'react';
 import AppIcon from '../../AppIcon';
 
+const severityBadge = 'px-[7px] py-[3px] rounded-pill text-badge font-extrabold uppercase transition-colors duration-[180ms]';
+const severityTones = Object.freeze({
+  critical: 'bg-[#ffebeb] text-[#bd3030]',
+  warning: 'bg-[#fff0d5] text-[#9a6200]',
+});
+
 function AlertDetailsDialog({ alert, onClose }) {
   const closeRef = useRef(null);
 
@@ -22,7 +28,7 @@ function AlertDetailsDialog({ alert, onClose }) {
         </header>
         <div className="react-alert-dialog__content">
           <div className="react-alert-dialog__heading">
-            <span className={`react-alert-severity react-alert-severity--${alert.tone}`}>{alert.toneLabel}</span>
+            <span className={`${severityBadge} ${severityTones[alert.tone] || severityTones.warning}`}>{alert.toneLabel}</span>
             <small>{alert.reference}</small>
             <h2 id="react-alert-dialog-title">{alert.title}</h2>
           </div>

@@ -66,7 +66,7 @@ function DashboardPage() {
     return <DashboardError message="Les données reçues ne peuvent pas être résumées avec les filtres actifs." onRetry={reload} />;
   }
   return (
-    <section className="react-dashboard-page animate-page-enter">
+    <section className="react-dashboard-page animate-page-enter grid gap-section">
       <DashboardFilters
         epics={data.epics}
         sprints={filters.availableSprints}

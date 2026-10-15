@@ -10,6 +10,12 @@ import useKpiThresholds from '../hooks/useKpiThresholds';
 import { buildTeamMembers, buildTeamSummary, filterTeamMembers, getScopedTickets } from '../services/teamMetrics';
 
 const initialFilters = Object.freeze({ query: '', category: 'all', load: 'all', sort: 'attention' });
+const retryButton = 'tw-button min-h-[34px] inline-flex items-center justify-center gap-[7px] px-[11px] border border-border rounded-control bg-[#fbfcfa] font-sans text-muted text-button font-bold cursor-pointer hover:border-[#cfe5bd] hover:bg-brand-soft hover:text-[#397708]';
+const statePanel = 'min-w-0 min-h-[260px] flex items-center justify-center gap-[14px] p-[28px] border border-border rounded-app-panel bg-surface shadow-app-panel max-[700px]:items-start max-[700px]:flex-col';
+const stateIcon = 'size-10 grid place-items-center shrink-0 rounded-[12px] bg-brand-soft text-[#397708] text-[0] tracking-normal';
+const errorIcon = 'bg-[#fff0f0] text-[#c14343]';
+const stateTitle = 'mt-[4px] mb-0 text-section-title tracking-[-0.015em]';
+const stateCopy = 'mt-[6px] mb-0 text-muted text-body';
 
 function TeamPage() {
   const { data, error, loading, reload } = useSharedDashboardData();
@@ -21,10 +27,10 @@ function TeamPage() {
     return <LoadingSkeleton variant="team" label="Chargement de l’équipe" />;
   }
   if (error) {
-    return <section className="react-team-state"><span className="react-state-icon react-state-icon--error" aria-hidden="true"><AppIcon name="alert" size={20} /></span><div><h2>Page Équipe indisponible</h2><p>{error}</p></div><button type="button" onClick={reload}>Réessayer</button></section>;
+    return <section className={statePanel}><span className={`${stateIcon} ${errorIcon}`} aria-hidden="true"><AppIcon name="alert" size={20} /></span><div><h2 className={stateTitle}>Page Équipe indisponible</h2><p className={stateCopy}>{error}</p></div><button className={retryButton} type="button" onClick={reload}>Réessayer</button></section>;
   }
   if (!data?.epics.length || !data?.sprints.length) {
-    return <section className="react-team-state"><span className="react-state-icon" aria-hidden="true"><AppIcon name="users" size={20} /></span><div><h2>Aucune donnée d’équipe</h2><p>Un Epic et un sprint sont nécessaires pour construire la vue.</p></div></section>;
+    return <section className={statePanel}><span className={stateIcon} aria-hidden="true"><AppIcon name="users" size={20} /></span><div><h2 className={stateTitle}>Aucune donnée d’équipe</h2><p className={stateCopy}>Un Epic et un sprint sont nécessaires pour construire la vue.</p></div></section>;
   }
 
   let members;
@@ -35,7 +41,7 @@ function TeamPage() {
     visibleMembers = filterTeamMembers(members, filters);
     summary = buildTeamSummary(visibleMembers, data, getScopedTickets(data, contextState.context));
   } catch {
-    return <section className="react-team-state"><span className="react-state-icon react-state-icon--error" aria-hidden="true"><AppIcon name="alert" size={20} /></span><div><h2>Calcul de l’équipe indisponible</h2><p>Les données reçues ne permettent pas de calculer les métriques de l’équipe.</p></div></section>;
+    return <section className={statePanel}><span className={`${stateIcon} ${errorIcon}`} aria-hidden="true"><AppIcon name="alert" size={20} /></span><div><h2 className={stateTitle}>Calcul de l’équipe indisponible</h2><p className={stateCopy}>Les données reçues ne permettent pas de calculer les métriques de l’équipe.</p></div></section>;
   }
 
   function resetFilters() {
@@ -44,7 +50,7 @@ function TeamPage() {
   }
 
   return (
-    <section className="react-team-page animate-page-enter">
+    <section className="react-team-page animate-page-enter min-w-0 grid gap-section">
       <TeamFilters
         data={data}
         context={contextState.context}
