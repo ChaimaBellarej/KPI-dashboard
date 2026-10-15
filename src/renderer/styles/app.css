@@ -1387,9 +1387,19 @@ button:not(:disabled):active {
   position: sticky;
   top: calc(var(--page-pad-top) * -1);
   z-index: var(--z-sticky-filters);
-  margin: calc(var(--page-pad-top) * -1) calc(var(--page-pad-x) * -1) -10px;
-  padding: var(--page-pad-top) var(--page-pad-x) 10px;
+  margin: calc(var(--page-pad-top) * -1) calc(var(--page-pad-x) * -1) 0;
+  padding: var(--page-pad-top) var(--page-pad-x) 0;
+}
+
+/* Opaque backdrop: above the card and beside its upper half only, never below */
+.react-sticky-filters::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: -1;
+  height: 50%;
   background: var(--background);
+  pointer-events: none;
 }
 
 .react-sticky-filters > .react-context-filter-panel { position: relative; z-index: auto; }
