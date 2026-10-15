@@ -1,4 +1,5 @@
 import AppIcon from '../AppIcon';
+import useCountUp from '../../hooks/useCountUp';
 import KpiVariation from './KpiVariation';
 
 const statusBadge = 'px-compact py-[4px] rounded-pill text-badge font-[750] whitespace-nowrap transition-colors duration-[180ms]';
@@ -17,6 +18,7 @@ const cardTones = Object.freeze({
 });
 
 function KpiCard({ card, onOpen }) {
+  const animatedValue = useCountUp(card.value, !card.textual);
   return (
     <button
       className={`${cardBase} ${cardTones[card.statusTone] || cardTones.neutral}${card.textual ? ' react-kpi-card--textual' : ''}`}
@@ -31,7 +33,7 @@ function KpiCard({ card, onOpen }) {
         <span className={`${statusBadge} ${statusTones[card.statusTone] || statusTones.neutral}`}>{card.status}</span>
       </div>
       <p>{card.label}</p>
-      <strong>{card.value}{card.unit && <small> {card.unit}</small>}</strong>
+      <strong>{animatedValue}{card.unit && <small> {card.unit}</small>}</strong>
       <KpiVariation variation={card.variation} />
       <span className="react-kpi-card__caption">{card.caption}</span>
     </button>

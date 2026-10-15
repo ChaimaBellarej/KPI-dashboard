@@ -1235,7 +1235,7 @@ button:not(:disabled):active {
 
 .ui-enter { animation: ui-fade-up var(--dur-base) var(--ease-out) backwards; }
 .ui-alert-enter { animation: ui-slide-in var(--dur-base) var(--ease-out) backwards; }
-.ui-page-transition { animation: ui-fade-up var(--dur-slow) var(--ease-out) backwards; }
+.ui-page-transition { animation: react-backdrop-enter var(--dur-slow) ease-out backwards; }
 
 .ui-btn,
 .ui-input {
@@ -1259,6 +1259,31 @@ button:not(:disabled):active {
   background-size: 200% 100%;
   animation: ui-shimmer 1.4s linear infinite;
 }
+
+@keyframes ui-draw-line {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes ui-point-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.react-burndown-actual {
+  stroke-dasharray: 1;
+  animation: ui-draw-line 700ms var(--ease-out) 120ms backwards;
+}
+
+.react-burndown-point { animation: ui-point-in var(--dur-base) ease-out 600ms backwards; }
+
+.react-chart-card,
+.react-burndown-card {
+  transition: box-shadow var(--dur-base) ease, border-color var(--dur-base) ease, transform var(--dur-base) ease;
+}
+
+.react-chart-card:hover,
+.react-burndown-card:hover { box-shadow: var(--shadow-card-hover); }
 
 .react-auth-form > * { animation: ui-fade-up var(--dur-base) var(--ease-out) calc(380ms + var(--i, 0) * 50ms) backwards; }
 .react-auth-error { animation: ui-slide-in var(--dur-base) var(--ease-out) backwards; }

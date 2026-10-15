@@ -11,14 +11,14 @@ function prefersReducedMotion() {
  * Non-numeric values (e.g. "N/A") are returned untouched; the final
  * value is always exactly the original string.
  */
-export default function useCountUp(value) {
+export default function useCountUp(value, enabled = true) {
   const text = value === null || value === undefined ? '' : String(value);
   const [display, setDisplay] = useState(text);
   const frameRef = useRef(0);
 
   useEffect(() => {
-    const match = text.match(/^(\D*?)(\d+(?:[.,]\d+)?)(.*)$/);
-    if (!match || prefersReducedMotion()) {
+    const match = text.match(/^([+\-−]?)(\d+(?:[.,]\d+)?)(\s?[%a-zA-Zàâéèêûôç.]*)$/);
+    if (!enabled || !match || prefersReducedMotion()) {
       setDisplay(text);
       return undefined;
     }
@@ -43,7 +43,7 @@ export default function useCountUp(value) {
 
     frameRef.current = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frameRef.current);
-  }, [text]);
+  }, [text, enabled]);
 
   return display;
 }

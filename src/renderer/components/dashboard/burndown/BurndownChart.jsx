@@ -45,7 +45,7 @@ function BurndownChart({ burndown, scope }) {
           {grid.map((line, index) => <g key={`${line.value}-${index}`}><line x1={left} y1={line.y} x2={width - right} y2={line.y} /><text x={left - 9} y={line.y + 4}>{line.value}</text></g>)}
         </g>
         {burndown.ideal.length >= 2 && <polyline className="react-burndown-ideal" points={polyline(burndown.ideal)}><title>Trajectoire idéale</title></polyline>}
-        <polyline className="react-burndown-actual" points={polyline(burndown.actual)}><title>{actualLabel}</title></polyline>
+        <polyline className="react-burndown-actual" pathLength="1" points={polyline(burndown.actual)}><title>{actualLabel}</title></polyline>
         {burndown.actual.map((point, index) => (
           <circle
             className="react-burndown-point"
