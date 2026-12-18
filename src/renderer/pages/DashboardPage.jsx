@@ -17,7 +17,7 @@ import useSprintReportExport from '../hooks/useSprintReportExport';
 import { buildDashboardKpis } from '../services/dashboardKpis';
 import { buildDashboardKpiVariations } from '../services/dashboardKpiHistory';
 import { buildDashboardCharts } from '../services/dashboardCharts';
-import { buildDashboardAlerts } from '../services/dashboardAlerts';
+import { buildDashboardAlerts, canEvaluateDashboardContext } from '../services/dashboardAlerts';
 import { calculateDashboardMetrics } from '../services/dashboardMetrics';
 
 function DashboardPage() {
@@ -97,7 +97,7 @@ function DashboardPage() {
         ? <DashboardLoading compact />
         : <KpiGrid cards={cards} refreshing={refreshState.refreshing} animationKey={visualContextKey} />}
       <DashboardCharts charts={charts} burndown={historyState} animationKey={visualContextKey} />
-      {!thresholdState.loading && <DashboardAlerts alerts={alerts} />}
+      {!thresholdState.loading && <DashboardAlerts metrics={metrics} alerts={alerts} evaluationAvailable={canEvaluateDashboardContext(metrics)} />}
     </section>
   );
 }

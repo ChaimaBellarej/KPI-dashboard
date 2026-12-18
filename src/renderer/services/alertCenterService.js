@@ -1,5 +1,6 @@
 import { calculateDashboardMetrics } from './dashboardMetrics';
 import { buildDashboardAlerts } from './dashboardAlerts';
+import { getDeadlinePresentation } from './deadlinePresentation';
 
 function getPerformanceService() {
   const service = globalThis.PerformanceKpiService;
@@ -119,10 +120,13 @@ function buildAlertCenter(data, context) {
   const completionAlert = dashboardAlerts.find((item) => item.id === 'completion');
 
   if (deadlineActive && riskAlert) {
+    const deadline = getDeadlinePresentation(metrics);
     alerts.push(alert({
       id: 'deadline', kind: 'deadline', priority: 85, tone: 'warning', toneLabel: 'Échéance', iconName: 'clock',
-      title: 'Sprint bientôt terminé',
-      description: `${metrics.daysRemaining} jour${metrics.daysRemaining > 1 ? 's' : ''} restant${metrics.daysRemaining > 1 ? 's' : ''} · ${kpis.remainingStoryPoints} Story Points restants`,
+      title: deadline?.label || 'Sprint bientôt terminé',
+      description: deadline && deadline.state !== 'near'
+        ? `${deadline.label} · ${kpis.remainingStoryPoints} Story Points restants`
+        : `${metrics.daysRemaining} jour${metrics.daysRemaining > 1 ? 's' : ''} restant${metrics.daysRemaining > 1 ? 's' : ''} · ${kpis.remainingStoryPoints} Story Points restants`,
       meta: commonMeta, page: 'dashboard',
     }));
   }
@@ -139,8 +143,8 @@ function buildAlertCenter(data, context) {
   if (qualityAlert && qualityStatus && qualityStatus.key !== 'stable') {
     alerts.push(alert({
       id: 'quality-rate', kind: 'quality', priority: 70, tone: toneFromStatus(qualityStatus), toneLabel: qualityStatus.label, iconName: 'quality',
-      title: 'Qualité à surveiller',
-      description: `${qualityRate} % · objectif ≥ ${thresholds.quality.targetAt} %`,
+      title: data.source === 'jira' ? 'Qualité — bugs ouverts à surveiller' : 'Qualité à surveiller',
+      description: `${qualityRate} % · objectif ≥ ${thresholds.quality.targetAt} %${data.source === 'jira' ? ' · indice fondé sur les bugs ouverts, pas sur la qualité du code' : ''}`,
       meta: commonMeta, page: 'analysis',
     }));
   }

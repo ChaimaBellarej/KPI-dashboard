@@ -15,7 +15,7 @@ const listEyebrow = 'text-[#4a8f0d] text-label font-[750] tracking-[0.08em] uppe
 const listTitle = 'mt-[4px] mb-0 text-section-title tracking-[-0.015em]';
 const listMeta = 'mt-[3px] mb-0 text-muted text-secondary';
 
-function TeamGrid({ members, sprintCount, onReset }) {
+function TeamGrid({ members, sprintCount, onReset, capabilities }) {
   const [activeMemberId, setActiveMemberId] = useState(null);
   const activeMember = members.find((member) => member.memberId === activeMemberId) || null;
   const closeDetails = useCallback(() => setActiveMemberId(null), []);
@@ -25,14 +25,14 @@ function TeamGrid({ members, sprintCount, onReset }) {
   }, [activeMemberId, activeMember]);
 
   if (!members.length) {
-    return <section className={emptyPanel}><span className={stateIcon} aria-hidden="true"><AppIcon name="search" size={20} /></span><div><span className={emptyLabel}>Équipe</span><h2 className={emptyTitle}>Aucun membre ne correspond aux filtres</h2><p className={emptyCopy}>Modifiez la recherche, le métier ou le contexte sélectionné.</p></div><button className={resetButton} type="button" onClick={onReset}>Réinitialiser les filtres</button></section>;
+    return <section className={emptyPanel}><span className={stateIcon} aria-hidden="true"><AppIcon name="search" size={20} /></span><div><span className={emptyLabel}>Équipe</span><h2 className={emptyTitle}>Aucun membre ne correspond aux filtres</h2><p className={emptyCopy}>{capabilities.roles ? 'Modifiez la recherche, le métier ou le contexte sélectionné.' : 'Modifiez la recherche ou le contexte sélectionné.'}</p></div><button className={resetButton} type="button" onClick={onReset}>Réinitialiser les filtres</button></section>;
   }
 
   return (
     <section className={listPanel} aria-labelledby="react-team-list-title">
-      <header className={listHeader}><div><span className={listEyebrow}>Vue unifiée</span><h2 className={listTitle} id="react-team-list-title">Développeurs et Testeurs / QA</h2></div><p className={listMeta}>{members.length} membre{members.length > 1 ? 's' : ''} · {sprintCount} sprint{sprintCount > 1 ? 's' : ''}</p></header>
-      <div className="react-team-list__grid grid grid-cols-2 gap-3 max-[1200px]:grid-cols-1">{members.map((member) => <TeamMemberCard key={member.memberId} member={member} onOpen={setActiveMemberId} />)}</div>
-      {activeMember && <TeamMemberDetails member={activeMember} onClose={closeDetails} />}
+      <header className={listHeader}><div><span className={listEyebrow}>Vue unifiée</span><h2 className={listTitle} id="react-team-list-title">{capabilities.simulated ? 'Membres de l’équipe' : capabilities.live ? 'Membres Jira' : 'Développeurs et Testeurs / QA'}</h2></div><p className={listMeta}>{members.length} membre{members.length > 1 ? 's' : ''} · {sprintCount} sprint{sprintCount > 1 ? 's' : ''}</p></header>
+      <div className="react-team-list__grid grid grid-cols-2 gap-3 max-[1200px]:grid-cols-1">{members.map((member) => <TeamMemberCard key={member.memberId} member={member} onOpen={setActiveMemberId} capabilities={capabilities} />)}</div>
+      {activeMember && <TeamMemberDetails member={activeMember} onClose={closeDetails} capabilities={capabilities} />}
     </section>
   );
 }

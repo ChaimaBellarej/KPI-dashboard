@@ -82,7 +82,7 @@ function validateContext(data, requestedContext) {
 }
 
 function createKpis(data, sprint, context) {
-  const options = { epicId: context.epicKey, strictEpic: true };
+  const options = { epicId: context.epicKey, strictEpic: true, strictSprint: true };
   const metric = kpiCalculator.calculateSprint(
     sprint,
     data.tickets,
@@ -108,11 +108,11 @@ function createKpis(data, sprint, context) {
     ticketsDone: metric.ticketsDone,
     ticketsBlocked: metric.ticketsBlocked,
     totalTickets: metric.totalTickets,
-    blockageRate: kpiCalculator.calculateBlockage(metric.ticketsBlocked, metric.totalTickets),
+    blockageRate: kpiCalculator.calculateBlockage(metric.ticketsBlocked, metric.totalTickets, { requireTickets: true }),
     openBugs: metric.openBugs,
     criticalBugs: metric.criticalBugs,
     fixedBugs: metric.fixedBugs,
-    qualityRate: kpiCalculator.calculateQuality(metric.openBugs, metric.totalTickets),
+    qualityRate: kpiCalculator.calculateQuality(metric.openBugs, metric.totalTickets, { requireTickets: true }),
     reliabilityRate: kpiCalculator.calculateDeliveryReliability(metric),
     ...createGithubMetrics(scopedTickets, data.capabilities?.github === true),
   });

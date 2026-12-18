@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import useReadNotifications from '../../hooks/useReadNotifications';
 import AppIcon from '../AppIcon';
 import NotificationItem from './NotificationItem';
 
@@ -11,19 +10,18 @@ const tabs = Object.freeze([
   Object.freeze({ id: 'deadline', label: 'Échéances', match: (alert) => alert.kind === 'deadline' }),
 ]);
 
-function NotificationPanel({ alerts, context, loading, error, onSelect, onNavigate }) {
+function NotificationPanel({ alerts, context, loading, error, readIds, unreadCount, onMarkAllRead, onSelect, onNavigate }) {
   const [activeTab, setActiveTab] = useState('all');
-  const { readIds, markAllRead } = useReadNotifications();
   const currentTab = tabs.find((tab) => tab.id === activeTab) || tabs[0];
   const visibleAlerts = useMemo(() => alerts.filter(currentTab.match), [alerts, currentTab]);
-  const hasUnread = alerts.some((alert) => !readIds.has(alert.id));
+  const hasUnread = unreadCount > 0;
   const showList = !loading && !error;
 
   return (
     <section className="react-notification-panel" id="active-alerts-panel" aria-label="Centre d’alertes">
       <header>
-        <div className="react-notification-panel__title"><h2>Notifications</h2>{showList && <strong className={alertCountBadge}>{alerts.length}</strong>}</div>
-        {showList && alerts.length > 0 && <button type="button" disabled={!hasUnread} onClick={() => markAllRead(alerts.map((alert) => alert.id))}>Tout marquer lu</button>}
+        <div className="react-notification-panel__title"><h2>Notifications</h2>{showList && <strong className={alertCountBadge} aria-label={`${unreadCount} notifications non lues`}>{unreadCount}</strong>}</div>
+        {showList && alerts.length > 0 && <button type="button" disabled={!hasUnread} onClick={() => onMarkAllRead(alerts.map((alert) => alert.id))}>Tout marquer lu</button>}
       </header>
       {context && <p className="react-notification-context">{[context.epic, context.sprint, context.scope].filter(Boolean).join(' · ')}</p>}
       {showList && alerts.length > 0 && (

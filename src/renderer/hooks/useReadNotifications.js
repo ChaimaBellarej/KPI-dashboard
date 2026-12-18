@@ -16,6 +16,7 @@ function useReadNotifications() {
 
   const markAllRead = useCallback((ids) => {
     setReadIds((current) => {
+      if (ids.every((id) => current.has(id))) return current;
       const next = new Set([...current, ...ids]);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify([...next]));

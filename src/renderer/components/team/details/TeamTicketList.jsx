@@ -23,6 +23,11 @@ const ticketCopy = 'min-w-0 grid gap-[3px]';
 const ticketTitle = 'overflow-hidden text-card-title text-ellipsis whitespace-nowrap';
 const ticketMeta = 'text-muted text-small';
 
+function storyPointsLabel(ticket) {
+  const value = ticket.points ?? ticket.storyPoints;
+  return value === null || value === undefined ? 'Story Points indisponibles' : `${value} points`;
+}
+
 function TeamTicketList({ tickets }) {
   return (
     <section className={detailsSection} aria-labelledby="react-team-ticket-title">
@@ -32,7 +37,7 @@ function TeamTicketList({ tickets }) {
           {tickets.map((ticket) => (
             <article className={ticketRow} key={ticket.id}>
               <span className={`${ticketBadge} ${ticketTones[statusTones[ticket.status] || 'todo']}`}>{ticket.status || 'Statut indisponible'}</span>
-              <div className={ticketCopy}><strong className={ticketTitle}>{ticket.id} · {ticket.title || ticket.summary || 'Ticket sans titre'}</strong><small className={ticketMeta}>{ticket.platform || 'Périmètre indisponible'} · {ticket.points ?? ticket.storyPoints ?? 0} points · {ticket.sprintLabel}</small></div>
+              <div className={ticketCopy}><strong className={ticketTitle}>{ticket.id} · {ticket.title || ticket.summary || 'Ticket sans titre'}</strong><small className={ticketMeta}>{ticket.platform || 'Périmètre indisponible'} · {storyPointsLabel(ticket)} · {ticket.sprintLabel}</small></div>
             </article>
           ))}
         </div>

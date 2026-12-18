@@ -9,11 +9,24 @@
   });
 
   const number = (value) => Number(value || 0);
+  const finiteNumberOrNull = (value) => (
+    value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
+      ? Number(value)
+      : null
+  );
   const percentage = (value, total) => {
     const denominator = number(total);
     return denominator ? Math.round((number(value) / denominator) * 100) : 0;
   };
   const sum = (items, key) => items.reduce((total, item) => total + number(item?.[key]), 0);
+  const sumIfComplete = (items, key) => {
+    const values = items.map((item) => finiteNumberOrNull(item?.[key]));
+    return values.every((value) => value !== null)
+      ? values.reduce((total, value) => total + value, 0)
+      : null;
+  };
+
+  const unavailableStatus = () => ({ key: 'unavailable', label: 'Indisponible', tone: 'neutral' });
 
   function activeThresholds() {
     return window.KpiThresholdService?.getThresholds?.() || DEFAULT_THRESHOLDS;
@@ -35,12 +48,12 @@
     return window.KpiCalculator.calculateCompletion(delivered, planned);
   }
 
-  function calculateBlockage(blocked, totalTickets) {
-    return window.KpiCalculator.calculateBlockage(blocked, totalTickets);
+  function calculateBlockage(blocked, totalTickets, options = {}) {
+    return window.KpiCalculator.calculateBlockage(blocked, totalTickets, options);
   }
 
-  function calculateQuality(openBugs, totalTickets) {
-    return window.KpiCalculator.calculateQuality(openBugs, totalTickets);
+  function calculateQuality(openBugs, totalTickets, options = {}) {
+    return window.KpiCalculator.calculateQuality(openBugs, totalTickets, options);
   }
 
   function calculateDeliveryReliability(metric) {
@@ -52,6 +65,7 @@
   }
 
   function classifyCompletion(rate) {
+    if (finiteNumberOrNull(rate) === null) return unavailableStatus();
     const thresholds = activeThresholds();
     if (rate < thresholds.completion.riskBelow) return { key: 'risk', label: 'Critique', tone: 'danger' };
     if (rate < thresholds.completion.targetAt) return { key: 'watch', label: 'À surveiller', tone: 'warning' };
@@ -59,6 +73,7 @@
   }
 
   function classifyBlockage(rate) {
+    if (finiteNumberOrNull(rate) === null) return unavailableStatus();
     const thresholds = activeThresholds();
     if (rate > thresholds.blockage.criticalAbove) return { key: 'critical', label: 'Critique', tone: 'danger' };
     if (rate > 0) return { key: 'contained', label: 'À surveiller', tone: 'warning' };
@@ -74,6 +89,7 @@
   }
 
   function classifyHealthScore(rate) {
+    if (finiteNumberOrNull(rate) === null) return unavailableStatus();
     const thresholds = activeThresholds();
     if (rate < thresholds.reliability.criticalBelow) return { key: 'critical', label: 'Critique', tone: 'danger' };
     if (rate < thresholds.reliability.stableAt) return { key: 'watch', label: 'À surveiller', tone: 'warning' };
@@ -81,6 +97,7 @@
   }
 
   function classifyQuality(rate) {
+    if (finiteNumberOrNull(rate) === null) return unavailableStatus();
     const thresholds = activeThresholds();
     if (rate < thresholds.quality.riskBelow) return { key: 'critical', label: 'Critique', tone: 'danger' };
     if (rate < thresholds.quality.targetAt) return { key: 'watch', label: 'À surveiller', tone: 'warning' };
@@ -90,18 +107,24 @@
   function createHistoricalMetric(summary, platform = 'All', fallback = {}) {
     const source = summary || fallback || {};
     const tickets = source.tickets || fallback.tickets || {};
-    const plannedStoryPoints = number(source.plannedPoints ?? fallback.plannedPoints);
-    const deliveredStoryPoints = number(source.deliveredPoints ?? fallback.deliveredPoints);
+    const plannedStoryPoints = finiteNumberOrNull(source.plannedPoints ?? fallback.plannedPoints);
+    const deliveredStoryPoints = finiteNumberOrNull(source.deliveredPoints ?? fallback.deliveredPoints);
+    const storyPointsComplete = plannedStoryPoints !== null && deliveredStoryPoints !== null;
     const ticketValues = ['toDo', 'inProgress', 'testing', 'done', 'blocked'].map((key) => number(tickets[key]));
     const criticalBugs = source.criticalBugs ?? fallback.criticalBugs
       ?? (number(fallback.platforms?.Web?.criticalBugs) + number(fallback.platforms?.Mobile?.criticalBugs));
     return Object.freeze({
       platform,
-      velocity: deliveredStoryPoints,
-      completionRate: calculateCompletion(deliveredStoryPoints, plannedStoryPoints),
+      velocity: storyPointsComplete ? deliveredStoryPoints : null,
+      completionRate: storyPointsComplete && plannedStoryPoints === 0
+        ? 0
+        : calculateCompletion(deliveredStoryPoints, plannedStoryPoints),
       plannedStoryPoints,
       deliveredStoryPoints,
-      remainingStoryPoints: Math.max(plannedStoryPoints - deliveredStoryPoints, 0),
+      remainingStoryPoints: storyPointsComplete ? Math.max(plannedStoryPoints - deliveredStoryPoints, 0) : null,
+      storyPointsStatus: storyPointsComplete ? 'complete' : 'unavailable',
+      storyPointsComplete,
+      emptyCompletionAsZero: true,
       ticketsToDo: ticketValues[0],
       ticketsInProgress: ticketValues[1],
       ticketsTesting: ticketValues[2],
@@ -116,7 +139,7 @@
 
   function getSprintPlatformMetrics(data, sprint, options = {}) {
     const ticketsHaveSprintLinks = data.tickets.some((ticket) => Array.isArray(ticket.sprintIds) || ticket.sprintId);
-    if (sprint.id === data.currentSprint.id || ticketsHaveSprintLinks) {
+    if (data.source === 'jira' || sprint.id === data.currentSprint.id || ticketsHaveSprintLinks) {
       return window.SprintKpiService.calculateByPlatform(sprint, data.tickets, data.bugs, options);
     }
     return Object.freeze({
@@ -127,15 +150,28 @@
   }
 
   function aggregateMetrics(metrics, platform = 'All') {
-    const plannedStoryPoints = sum(metrics, 'plannedStoryPoints');
-    const deliveredStoryPoints = sum(metrics, 'deliveredStoryPoints');
+    const storyPointsComplete = metrics.every((metric) => (
+      metric?.storyPointsComplete !== false
+      && finiteNumberOrNull(metric?.plannedStoryPoints) !== null
+      && finiteNumberOrNull(metric?.deliveredStoryPoints) !== null
+    ));
+    const plannedStoryPoints = storyPointsComplete ? sumIfComplete(metrics, 'plannedStoryPoints') : null;
+    const deliveredStoryPoints = storyPointsComplete ? sumIfComplete(metrics, 'deliveredStoryPoints') : null;
+    const missingTicketCount = sum(metrics, 'ticketsMissingStoryPoints');
+    const knownTicketCount = sum(metrics, 'ticketsWithStoryPoints');
     return Object.freeze({
       platform,
-      velocity: metrics.length ? Math.round(deliveredStoryPoints / metrics.length) : 0,
-      completionRate: calculateCompletion(deliveredStoryPoints, plannedStoryPoints),
+      velocity: storyPointsComplete && metrics.length ? Math.round(deliveredStoryPoints / metrics.length) : null,
+      completionRate: storyPointsComplete && plannedStoryPoints === 0 && metrics.every((metric) => metric?.emptyCompletionAsZero === true)
+        ? 0
+        : calculateCompletion(deliveredStoryPoints, plannedStoryPoints),
       plannedStoryPoints,
       deliveredStoryPoints,
-      remainingStoryPoints: Math.max(plannedStoryPoints - deliveredStoryPoints, 0),
+      remainingStoryPoints: storyPointsComplete ? Math.max(plannedStoryPoints - deliveredStoryPoints, 0) : null,
+      storyPointsStatus: storyPointsComplete ? 'complete' : knownTicketCount ? 'partial' : 'unavailable',
+      storyPointsComplete,
+      ticketsWithStoryPoints: knownTicketCount,
+      ticketsMissingStoryPoints: missingTicketCount,
       ticketsToDo: sum(metrics, 'ticketsToDo'),
       ticketsInProgress: sum(metrics, 'ticketsInProgress'),
       ticketsTesting: sum(metrics, 'ticketsTesting'),
@@ -143,7 +179,7 @@
       ticketsBlocked: sum(metrics, 'ticketsBlocked'),
       openBugs: sum(metrics, 'openBugs'),
       fixedBugs: sum(metrics, 'fixedBugs'),
-      criticalBugs: sum(metrics, 'criticalBugs'),
+      criticalBugs: sumIfComplete(metrics, 'criticalBugs'),
       totalTickets: sum(metrics, 'totalTickets'),
     });
   }
@@ -179,42 +215,63 @@
 
   function calculateHealth(metric, signals = {}) {
     const thresholds = activeThresholds();
-    const completionPenalty = Math.max(0, thresholds.completion.targetAt - number(metric.completionRate));
+    const completion = finiteNumberOrNull(metric.completionRate);
+    const completionPenalty = completion === null ? null : Math.max(0, thresholds.completion.targetAt - completion);
     const penalties = [
-      { key: 'criticalBugs', label: 'Bugs critiques', count: number(metric.criticalBugs), weight: 8 },
+      { key: 'criticalBugs', label: 'Bugs critiques', count: finiteNumberOrNull(metric.criticalBugs), weight: 8 },
       { key: 'blockedTickets', label: 'Tickets bloqués', count: number(metric.ticketsBlocked), weight: 7 },
       { key: 'overloadedMembers', label: 'Membres surchargés', count: number(signals.overloadedMembers), weight: 4 },
       { key: 'failedChecks', label: 'Contrôles en échec', count: number(signals.failedChecks), weight: 4 },
       { key: 'completion', label: `Complétion sous ${thresholds.completion.targetAt}%`, count: completionPenalty, weight: 1 },
-    ].map((item) => ({ ...item, value: item.count * item.weight }));
-    const totalPenalty = penalties.reduce((total, item) => total + item.value, 0);
-    const score = Math.max(0, Math.min(100, 100 - totalPenalty));
+    ].map((item) => ({ ...item, value: item.count === null ? null : item.count * item.weight }));
+    const available = completion !== null && finiteNumberOrNull(metric.criticalBugs) !== null;
+    const totalPenalty = available ? penalties.reduce((total, item) => total + item.value, 0) : null;
+    const score = available ? Math.max(0, Math.min(100, 100 - totalPenalty)) : null;
+    if (!available) return Object.freeze({ score, totalPenalty, penalties, status: unavailableStatus(), available: false });
     const status = score >= thresholds.health.stableAt
       ? { key: 'stable', label: 'Stable', healthLabel: 'Stable', tone: 'positive' }
       : score >= thresholds.health.moderateAt
         ? { key: 'moderate', label: 'À surveiller', healthLabel: 'À surveiller', tone: 'warning' }
         : { key: 'high', label: 'Critique', healthLabel: 'Critique', tone: 'danger' };
-    return Object.freeze({ score, totalPenalty, penalties, status });
+    return Object.freeze({ score, totalPenalty, penalties, status, available: true });
   }
 
   function calculateDeliveryForecast(metric, options = {}) {
     const thresholds = activeThresholds();
-    const blockageRate = calculateBlockage(metric.ticketsBlocked, metric.totalTickets);
+    const blockageRate = calculateBlockage(metric.ticketsBlocked, metric.totalTickets, {
+      requireTickets: metric.completionRate === null && metric.totalTickets === 0,
+    });
     const completionStatus = classifyCompletion(metric.completionRate);
     const blockageStatus = classifyBlockage(blockageRate);
+    const completionAvailable = finiteNumberOrNull(metric.completionRate) !== null;
+    const remainingAvailable = finiteNumberOrNull(metric.remainingStoryPoints) !== null;
+    const deadlineAvailable = !options.isActive || finiteNumberOrNull(options.daysRemaining) !== null;
+    const criticalBugsAvailable = finiteNumberOrNull(metric.criticalBugs) !== null;
     const factors = Object.freeze([
-      Object.freeze({ key: 'completion', label: 'Complétion', score: completionStatus.key === 'risk' ? 2 : metric.completionRate < thresholds.completion.targetAt ? 1 : 0 }),
-      Object.freeze({ key: 'blockage', label: 'Blocages', score: blockageStatus.key === 'critical' ? 2 : blockageRate > 0 ? 1 : 0 }),
-      Object.freeze({ key: 'quality', label: 'Bugs critiques', score: metric.criticalBugs > 0 ? 2 : 0 }),
-      Object.freeze({ key: 'deadline', label: 'Échéance proche', score: options.isActive && number(options.daysRemaining) <= 3 && metric.remainingStoryPoints > 0 ? 2 : 0 }),
+      Object.freeze({ key: 'completion', label: 'Complétion', score: completionAvailable ? (completionStatus.key === 'risk' ? 2 : metric.completionRate < thresholds.completion.targetAt ? 1 : 0) : null }),
+      Object.freeze({ key: 'blockage', label: 'Blocages', score: blockageRate === null ? null : blockageStatus.key === 'critical' ? 2 : blockageRate > 0 ? 1 : 0 }),
+      Object.freeze({ key: 'quality', label: 'Bugs critiques', score: criticalBugsAvailable ? (metric.criticalBugs > 0 ? 2 : 0) : null }),
+      Object.freeze({ key: 'deadline', label: 'Échéance proche', score: deadlineAvailable && remainingAvailable ? (options.isActive && Number(options.daysRemaining) <= 3 && metric.remainingStoryPoints > 0 ? 2 : 0) : null }),
     ]);
+    const available = completionAvailable && remainingAvailable && deadlineAvailable && criticalBugsAvailable;
+    if (!available) {
+      return Object.freeze({
+        available: false,
+        riskScore: null,
+        factors,
+        value: 'Indisponible',
+        tone: 'neutral',
+        caption: criticalBugsAvailable ? 'Données de planification incomplètes' : 'Sévérité des bugs indisponible',
+        cardTone: 'neutral',
+      });
+    }
     const riskScore = factors.reduce((total, factor) => total + factor.score, 0);
     if (!options.isActive) {
-      return Object.freeze({ riskScore, factors, value: metric.completionRate >= thresholds.completion.targetAt ? 'Stable' : 'À surveiller', tone: metric.completionRate >= thresholds.completion.targetAt ? 'positive' : 'warning', caption: metric.completionRate >= thresholds.completion.targetAt ? 'Objectif global atteint' : 'Objectif non totalement livré', cardTone: metric.completionRate >= thresholds.completion.targetAt ? 'featured' : 'warning-card' });
+      return Object.freeze({ available: true, riskScore, factors, value: metric.completionRate >= thresholds.completion.targetAt ? 'Stable' : 'À surveiller', tone: metric.completionRate >= thresholds.completion.targetAt ? 'positive' : 'warning', caption: metric.completionRate >= thresholds.completion.targetAt ? 'Objectif global atteint' : 'Objectif non totalement livré', cardTone: metric.completionRate >= thresholds.completion.targetAt ? 'featured' : 'warning-card' });
     }
-    if (riskScore >= 4) return Object.freeze({ riskScore, factors, value: 'Critique', tone: 'danger', caption: 'Arbitrage nécessaire', cardTone: 'danger-card' });
-    if (riskScore >= 2) return Object.freeze({ riskScore, factors, value: 'À surveiller', tone: 'warning', caption: 'Contrôle renforcé', cardTone: 'warning-card' });
-    return Object.freeze({ riskScore, factors, value: 'Stable', tone: 'positive', caption: 'Rythme conforme', cardTone: 'featured' });
+    if (riskScore >= 4) return Object.freeze({ available: true, riskScore, factors, value: 'Critique', tone: 'danger', caption: 'Arbitrage nécessaire', cardTone: 'danger-card' });
+    if (riskScore >= 2) return Object.freeze({ available: true, riskScore, factors, value: 'À surveiller', tone: 'warning', caption: 'Contrôle renforcé', cardTone: 'warning-card' });
+    return Object.freeze({ available: true, riskScore, factors, value: 'Stable', tone: 'positive', caption: 'Rythme conforme', cardTone: 'featured' });
   }
 
   function createDecisionSnapshot(data, currentMetric, previousMetric, options = {}) {
@@ -223,23 +280,23 @@
     const teamLoad = getTeamLoadSummary(data, options.sprintIds || [], options.platform || 'All');
     const previousTeamLoad = getTeamLoadSummary(data, options.previousSprintIds || [], options.platform || 'All');
     const hasPreviousPeriod = Boolean(options.previousSprintIds?.length);
-    const qualityRate = calculateQuality(currentMetric.openBugs, currentMetric.totalTickets);
-    const previousQualityRate = calculateQuality(previousMetric.openBugs, previousMetric.totalTickets);
+    const qualityRate = calculateQuality(currentMetric.openBugs, currentMetric.totalTickets, { requireTickets: data.source === 'jira' });
+    const previousQualityRate = calculateQuality(previousMetric.openBugs, previousMetric.totalTickets, { requireTickets: data.source === 'jira' });
     const reliabilityRate = calculateDeliveryReliability(currentMetric);
     const previousReliabilityRate = calculateDeliveryReliability(previousMetric);
     return Object.freeze({
-      completionDelta: currentMetric.completionRate - previousMetric.completionRate,
-      velocityDelta: currentMetric.velocity - previousMetric.velocity,
+      completionDelta: finiteNumberOrNull(currentMetric.completionRate) === null || finiteNumberOrNull(previousMetric.completionRate) === null ? null : currentMetric.completionRate - previousMetric.completionRate,
+      velocityDelta: finiteNumberOrNull(currentMetric.velocity) === null || finiteNumberOrNull(previousMetric.velocity) === null ? null : currentMetric.velocity - previousMetric.velocity,
       blockageRate,
       previousBlockageRate,
       blockageDelta: blockageRate - previousBlockageRate,
       bugDelta: currentMetric.openBugs - previousMetric.openBugs,
       qualityRate,
       previousQualityRate,
-      qualityDelta: qualityRate - previousQualityRate,
+      qualityDelta: qualityRate === null || previousQualityRate === null ? null : qualityRate - previousQualityRate,
       reliabilityRate,
       previousReliabilityRate,
-      reliabilityDelta: reliabilityRate - previousReliabilityRate,
+      reliabilityDelta: reliabilityRate === null || previousReliabilityRate === null ? null : reliabilityRate - previousReliabilityRate,
       teamLoad,
       previousTeamLoad,
       teamLoadDelta: teamLoad.average - (hasPreviousPeriod ? previousTeamLoad.average : teamLoad.average),

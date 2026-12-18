@@ -344,7 +344,7 @@ button:not(.tw-button) { color: inherit; }
   transition: opacity var(--dur-base) ease;
 }
 .react-notification-item--critical .react-notification-item__dot { background: #d94f4f; }
-.react-notification-item.is-read .react-notification-item__dot { opacity: 0.3; }
+.react-notification-item.is-read .react-notification-item__dot { opacity: 0; }
 .react-notification-item.is-read .react-notification-item__content strong { font-weight: 650; }
 .react-notification-item__content { min-width: 0; display: grid; gap: 3px; }
 .react-notification-item__content small > span { color: var(--subtle); font-weight: 650; letter-spacing: 0.02em; text-transform: none; }
@@ -1222,33 +1222,37 @@ button:not(:disabled):active {
 }
 
 /* Login composition */
-@keyframes react-auth-card-enter {
-  from { opacity: 0; transform: translateY(12px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
+@keyframes react-login-zoom { from { transform: scale(1); } to { transform: scale(1.08); } }
+@keyframes react-login-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes react-login-pulse { 0% { box-shadow: 0 0 0 0 rgba(100, 195, 9, 0.55); } 70%, 100% { box-shadow: 0 0 0 8px rgba(100, 195, 9, 0); } }
 
-@keyframes react-auth-brand-enter {
-  from { opacity: 0; transform: translateY(7px); }
-  to { opacity: 1; transform: translateY(0); }
-}
+.react-login { display: grid; grid-template-columns: 55fr 45fr; width: 100%; min-height: 100vh; background: #fff; }
+.react-login__visual { position: relative; overflow: hidden; min-height: 100vh; color: #fff; }
+.react-login__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: react-login-zoom 20s ease-in-out infinite alternate; }
+.react-login__shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 36, 12, 0.55) 0%, rgba(8, 36, 12, 0.35) 40%, rgba(5, 28, 9, 0.94) 100%); }
+.react-login__brand { position: absolute; top: 32px; left: 36px; display: flex; align-items: center; gap: 12px; z-index: 1; }
+.react-login__brand img { width: 38px; height: 38px; border-radius: 11px; object-fit: cover; }
+.react-login__brand strong { font-size: 17px; letter-spacing: -0.015em; }
+.react-login__pitch { position: absolute; left: 36px; right: 36px; bottom: 40px; z-index: 1; }
+.react-login__pitch h2 { margin: 0 0 12px; max-width: 430px; font-size: clamp(26px, 3vw, 38px); line-height: 1.12; font-weight: 800; letter-spacing: -0.03em; color: #fff; }
+.react-login__pitch p { margin: 0; max-width: 400px; font-size: 14px; line-height: 1.55; color: #d7f3c3; }
+.react-login__card { position: absolute; z-index: 1; display: flex; align-items: center; gap: 9px; padding: 11px 15px; border-radius: 14px; background: #fff; color: #1d2b17; font-size: 12px; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28); animation: react-login-float 6s ease-in-out infinite; }
+.react-login__card strong { font-weight: 800; }
+.react-login__card--sprint { top: 26%; right: 9%; }
+.react-login__card--completion { top: 40%; left: 9%; flex-direction: column; align-items: stretch; gap: 7px; min-width: 150px; animation-delay: -3s; }
+.react-login__dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: react-login-pulse 1.8s ease-out infinite; }
+.react-login__bar { display: block; height: 5px; border-radius: 999px; background: #e3ecdc; overflow: hidden; }
+.react-login__bar > span { display: block; width: 70%; height: 100%; border-radius: inherit; background: var(--accent); }
 
-.react-auth-card {
-  animation: react-auth-card-enter 460ms 80ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
+.react-login__panel { display: grid; place-items: center; padding: clamp(24px, 5vh, 56px) 24px; background: #fff; }
+.react-login__form-wrap { width: min(420px, 100%); padding: 36px 34px 32px; border: 1px solid var(--border); border-radius: 22px; background: #fff; box-shadow: 0 18px 48px rgba(31, 52, 20, 0.09), 0 4px 14px rgba(31, 52, 20, 0.05); }
+.react-login__intro { margin-bottom: 26px; animation: ui-fade-up 480ms var(--ease-out) 120ms backwards; }
+.react-login__intro h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.12; letter-spacing: -0.03em; }
+.react-login__intro p { margin: 0; color: #697164; font-size: 13px; line-height: 1.55; }
 
-.react-auth-card__accent {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 94px;
-  height: 4px;
-  border-radius: 0 0 999px 999px;
-  background: linear-gradient(90deg, rgba(100, 195, 9, 0), var(--accent), rgba(100, 195, 9, 0));
-  transform: translateX(-50%);
-}
-
-.react-auth-brand {
-  animation: react-auth-brand-enter 420ms 300ms ease-out both;
+@media (max-width: 860px) {
+  .react-login { grid-template-columns: 1fr; }
+  .react-login__visual { display: none; }
 }
 
 /* Modernization layer: shared primitives */
@@ -1327,14 +1331,16 @@ button:not(:disabled):active {
 .react-auth-error { animation: ui-slide-in var(--dur-base) var(--ease-out) backwards; }
 
 @media (prefers-reduced-motion: reduce) {
+  .react-login__photo,
+  .react-login__card,
+  .react-login__dot,
+  .react-login__intro,
   .react-auth-form > *,
   .ui-skeleton,
   .react-skeleton-block { animation: none !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .react-auth-card,
-  .react-auth-brand,
   .react-ai-trigger,
   .react-ai-trigger .react-rainbow-button__surface,
   .react-ai-trigger__icon { animation: none !important; }

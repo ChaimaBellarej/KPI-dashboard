@@ -21,6 +21,7 @@ const attentionTones = Object.freeze({
   stable: 'bg-brand-soft text-[#397708]',
   warning: 'bg-[#fff4df] text-[#99600a]',
   critical: 'bg-[#fff0f0] text-[#c14343]',
+  unavailable: 'bg-[#f1f3ef] text-muted',
 });
 const sectionCountBadge = 'min-w-[25px] h-[25px] grid place-items-center rounded-[8px] bg-brand-soft text-[#397708] text-badge';
 const bugStatusBadge = 'px-[6px] py-[3px] rounded-[6px] bg-[#fff0f0] text-[#c14343] font-bold';
@@ -40,6 +41,7 @@ const attentionTonesPanel = Object.freeze({
   stable: 'bg-brand-soft text-[#397708]',
   warning: 'bg-[#fff8eb] text-[#99600a]',
   critical: 'bg-[#fff1f1] text-[#c14343]',
+  unavailable: 'bg-[#f5f6f4] text-muted',
 });
 const attentionTitle = 'text-foreground text-secondary';
 const attentionCopy = 'mt-[3px] mb-0 text-muted text-secondary leading-[1.45]';
@@ -60,8 +62,20 @@ function valueOrUnavailable(value, suffix = '') {
   return value === null || value === undefined ? '—' : `${value}${suffix}`;
 }
 
-function TeamMemberDetails({ member, onClose }) {
+function TeamMemberDetails({ member, onClose, capabilities }) {
   const closeRef = useRef(null);
+  const primaryMetrics = [
+    ['Livraison', valueOrUnavailable(member.deliveryRate, ' %'), `${member.delivered} / ${member.assigned} ${member.unit}`],
+    ...(capabilities.capacity
+      ? [['Charge', valueOrUnavailable(member.utilization, ' %'), member.loadStatus.label]]
+      : []),
+    ...(capabilities.quality
+      ? [['Qualité', valueOrUnavailable(member.qualityRate, ' %'), member.category === 'qa' ? 'Tests réussis' : member.qualityRate === null ? 'Indisponible' : 'Qualité du code']]
+      : []),
+    ['Tickets actifs', valueOrUnavailable(member.activeTickets), `${valueOrUnavailable(member.blockedTickets)} bloqué${member.blockedTickets > 1 ? 's' : ''}`],
+    ['Tickets Jira', `${valueOrUnavailable(member.jiraCompletedTickets)} / ${valueOrUnavailable(member.jiraAssignedTickets)}`, 'terminés / assignés'],
+    ['Story points livrés', valueOrUnavailable(member.completedStoryPoints), member.assignedStoryPoints === null ? 'Indisponible' : `${member.assignedStoryPoints} assignés`],
+  ];
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -78,24 +92,19 @@ function TeamMemberDetails({ member, onClose }) {
         <header className={dialogHeader}><div className={dialogHeading}><span className={`${teamAvatarClass} ${dialogAvatar} ${teamAvatarTones[member.category] || teamAvatarTones.development}`}>{member.initials}</span><strong>Fiche individuelle</strong></div><button className={closeButton} ref={closeRef} type="button" aria-label="Fermer la fiche du membre" onClick={onClose}><AppIcon name="close" size={18} /></button></header>
         <div className={dialogContent}>
           <div className={person}>
-            <div className={personCopy}><span className={detailsEyebrow}>{member.categoryLabel}</span><h2 className={personTitle} id="react-team-details-title">{member.name}</h2><p className={personMeta}>{member.role} · {member.teamPlatforms.length ? member.teamPlatforms.join(' / ') : 'Périmètre indisponible'}</p></div>
+            <div className={personCopy}><span className={detailsEyebrow}>{member.categoryLabel}</span><h2 className={personTitle} id="react-team-details-title">{member.name}</h2><p className={personMeta}>{[member.role, member.teamPlatforms.length ? member.teamPlatforms.join(' / ') : 'Périmètre indisponible'].filter(Boolean).join(' · ')}</p></div>
             <span className={`${attentionBadge} ${attentionTones[member.attention.tone] || attentionTones.stable}`}><i className="h-[6px] w-[6px] rounded-full bg-current" aria-hidden="true" />{member.attention.label}</span>
           </div>
 
           <div className={`${attentionPanel} ${attentionTonesPanel[member.attention.tone] || attentionTonesPanel.stable}`}><AppIcon name="alert" size={18} /><div><strong className={attentionTitle}>{member.attention.detail}</strong><p className={attentionCopy}>{member.recommendation}</p></div></div>
 
           <div className={detailsMetricGrid}>
-            <DetailMetric label="Livraison" value={`${member.deliveryRate} %`} caption={`${member.delivered} / ${member.assigned} ${member.unit}`} />
-            <DetailMetric label="Charge" value={valueOrUnavailable(member.utilization, ' %')} caption={member.loadStatus.label} />
-            <DetailMetric label="Qualité" value={valueOrUnavailable(member.qualityRate, ' %')} caption={member.qualityRate === null ? 'Indisponible' : member.category === 'qa' ? 'Tests réussis' : 'Qualité du code'} />
-            <DetailMetric label="Tickets actifs" value={member.activeTickets} caption={`${member.blockedTickets} bloqué${member.blockedTickets > 1 ? 's' : ''}`} />
-            <DetailMetric label="Tickets Jira" value={`${valueOrUnavailable(member.jiraCompletedTickets)} / ${valueOrUnavailable(member.jiraAssignedTickets)}`} caption="terminés / assignés" />
-            <DetailMetric label="Story points livrés" value={valueOrUnavailable(member.completedStoryPoints)} caption={member.assignedStoryPoints === null ? 'Indisponible' : `${member.assignedStoryPoints} assignés`} />
+            {primaryMetrics.map(([label, value, caption]) => <DetailMetric key={label} label={label} value={value} caption={caption} />)}
           </div>
 
           <TeamGitHubActivity member={member} />
 
-          {member.category === 'qa' && (
+          {capabilities.qa && member.category === 'qa' && (
             <section className={detailsSection} aria-labelledby="react-team-qa-title">
               <header className={detailsSectionHeader}><div><span className={detailsEyebrow}>Qualité</span><h3 className={detailsTitle} id="react-team-qa-title">Activité QA</h3></div></header>
               <div className={detailsMetricGrid}>
@@ -116,7 +125,7 @@ function TeamMemberDetails({ member, onClose }) {
 
           <section className={detailsSection} aria-labelledby="react-team-sprints-title">
             <header className={detailsSectionHeader}><div><span className={detailsEyebrow}>Historique sélectionné</span><h3 className={detailsTitle} id="react-team-sprints-title">Répartition par sprint</h3></div><strong className={sectionCountBadge}>{member.sprintBreakdown.length}</strong></header>
-            {member.sprintBreakdown.length ? <div className={sprintList}>{member.sprintBreakdown.map((sprint) => <article className={sprintCard} key={sprint.sprintId}><strong className={sprintTitle}>{sprint.sprintName}</strong><span className={sprintRate}>{sprint.deliveryRate} % livré</span><small className={sprintCaption}>{sprint.delivered} / {sprint.assigned} {sprint.unit || member.unit}</small><small className={sprintCaption}>{member.category === 'qa' ? `${sprint.delivered} tests · ${sprint.bugsFound || 0} bugs détectés` : `${sprint.commits || 0} commits · ${sprint.pullRequests || 0} Pull requests`}</small></article>)}</div> : <p className={detailsEmpty}>La répartition par sprint est indisponible pour cette sélection.</p>}
+            {member.sprintBreakdown.length ? <div className={sprintList}>{member.sprintBreakdown.map((sprint) => <article className={sprintCard} key={sprint.sprintId}><strong className={sprintTitle}>{sprint.sprintName}</strong><span className={sprintRate}>{valueOrUnavailable(sprint.deliveryRate, ' % livré')}</span><small className={sprintCaption}>{sprint.delivered} / {sprint.assigned} {sprint.unit || member.unit}</small><small className={sprintCaption}>{member.category === 'qa' ? `${sprint.delivered} tests · ${sprint.bugsFound || 0} bugs détectés` : `${valueOrUnavailable(sprint.commits)} commits · ${valueOrUnavailable(sprint.pullRequests)} Pull requests`}</small></article>)}</div> : <p className={detailsEmpty}>La répartition par sprint est indisponible pour cette sélection.</p>}
           </section>
         </div>
       </section>

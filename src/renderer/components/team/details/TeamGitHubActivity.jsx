@@ -26,7 +26,7 @@ function valueOrUnavailable(value) {
 }
 
 function TeamGitHubActivity({ member }) {
-  if (member.category !== 'development') return null;
+  if (member.category === 'qa') return null;
   const activity = member.githubActivity || {};
   const hasDetailedActivity = activity.authoredCommits?.length
     || activity.mergeCommits?.length
@@ -47,7 +47,7 @@ function TeamGitHubActivity({ member }) {
           {!!activity.authoredCommits?.length && <div className={githubList}><strong className={githubListTitle}>Commits</strong>{activity.authoredCommits.slice(0, 5).map((commit) => <p className={githubItem} key={commit.sha}><span className={githubReference}>{String(commit.sha || '').slice(0, 7)}</span>{commit.message || 'Message indisponible'}</p>)}</div>}
           {!!activity.pullRequests?.length && <div className={githubList}><strong className={githubListTitle}>Pull requests</strong>{activity.pullRequests.slice(0, 5).map((pullRequest) => <p className={githubItem} key={pullRequest.number}><span className={githubReference}>#{pullRequest.number}</span>{pullRequest.title || 'Titre indisponible'}</p>)}</div>}
         </div>
-      ) : <p className={detailsEmpty}>Aucun détail GitHub lié aux tickets Jira n’est disponible.</p>}
+      ) : <p className={detailsEmpty}>{member.githubMetricsAvailable === false ? 'Association Jira/GitHub non configurée pour ce membre.' : 'Aucun détail GitHub lié aux tickets Jira n’est disponible.'}</p>}
     </section>
   );
 }

@@ -41,7 +41,10 @@ function AnalysisDetailsDialog({ detail, contextLabel, onClose }) {
           </div>
 
           {detail.alert && <dl><div><dt>Responsable</dt><dd>{detail.alert.owner || '—'}</dd></div><div><dt>Échéance</dt><dd>{detail.alert.deadline || '—'}</dd></div><div><dt>Périmètre</dt><dd>{detail.alert.scope || '—'}</dd></div></dl>}
-          {detail.type === 'matrix' && <dl><div><dt>Impact</dt><dd>{levelLabels[detail.impact] || '—'}</dd></div><div><dt>Urgence</dt><dd>{levelLabels[detail.urgency] || '—'}</dd></div><div><dt>Éléments liés</dt><dd>{detail.items.length}</dd></div></dl>}
+          {detail.type === 'matrix' && (detail.mode === 'live-prioritization' ? <>
+            <dl><div><dt>Priorité Jira</dt><dd>{detail.priority || 'Indisponible'}</dd></div><div><dt>Statut Jira</dt><dd>{detail.jiraStatus || 'Indisponible'}</dd></div><div><dt>Priorité regroupée</dt><dd>{levelLabels[detail.priorityLevel] || 'Indisponible'}</dd></div><div><dt>Signal de suivi calculé</dt><dd>{detail.followUpLevel === 'high' ? 'Fort — statut bloqué' : 'Indisponible'}</dd></div><div><dt>Impact métier</dt><dd>Indisponible</dd></div><div><dt>Urgence renseignée dans Jira</dt><dd>Indisponible</dd></div></dl>
+            <section className={detailsAlertSection}><AppIcon name="info" size={17} /><div><strong>Critères de classement — règles internes</strong>{detail.criteria.map((criterion) => <p key={criterion}>{criterion}</p>)}</div></section>
+          </> : <dl><div><dt>Impact</dt><dd>{levelLabels[detail.impact] || '—'}</dd></div><div><dt>Urgence</dt><dd>{levelLabels[detail.urgency] || '—'}</dd></div><div><dt>Éléments liés</dt><dd>{detail.items.length}</dd></div></dl>)}
 
           {detail.alert && <div className={detailsAlert}><section className={detailsAlertSection}><AppIcon name="info" size={17} /><div><strong>Cause identifiée</strong><p>{detail.alert.cause || 'Indisponible'}</p></div></section><section className={`${detailsAlertSection} bg-[#fff8ee] text-[#a36700]`}><AppIcon name="alert" size={17} /><div><strong>Impact sur le sprint</strong><p>{detail.alert.impact || 'Indisponible'}</p></div></section><section className={`${detailsAlertSection} bg-[#f3faed] text-[#397708]`}><AppIcon name="target" size={17} /><div><strong>Action recommandée</strong><p>{detail.alert.action || 'Indisponible'}</p></div></section></div>}
 

@@ -8,7 +8,7 @@ const brandCopyBase = 'react-brand-copy min-w-0 grid gap-[3px] overflow-hidden w
 const toggleBase = 'tw-button react-sidebar-toggle absolute top-[calc(var(--app-header-height)/2)] -right-[13px] z-[3] size-[26px] grid place-items-center p-0 -translate-y-1/2 border border-border rounded-full bg-surface text-muted font-sans cursor-pointer shadow-[0_2px_6px_rgba(17,17,17,0.08)] transition-[background-color,color,border-color,box-shadow] duration-[200ms] ease hover:bg-brand hover:border-brand hover:text-white hover:shadow-[0_3px_10px_rgba(100,195,9,0.3)] focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2';
 const navItemBase = 'tw-button react-nav-item group relative isolate min-h-[42px] flex items-center border border-transparent text-[13px] font-sans font-[650] text-left cursor-pointer transition-[width,background-color,color,border-color,transform] duration-[220ms] ease-[ease] focus-visible:outline-2 focus-visible:outline-brand-hover focus-visible:outline-offset-2';
 
-function Sidebar({ activePage, appVersion, collapsed, onToggleCollapsed, onNavigate }) {
+function Sidebar({ activePage, collapsed, onToggleCollapsed, onNavigate }) {
   return (
     <aside className={`${sidebarBase} ${collapsed ? '[--sidebar-inline-padding:11px] px-[11px]' : '[--sidebar-inline-padding:8px] px-2'}`} aria-label="Navigation principale">
       <div className={`${brandBase} ${collapsed ? 'grid-cols-[30px_0px] justify-center gap-0 mx-0 mb-5 py-2 px-0' : 'grid-cols-[36px_minmax(0,1fr)] gap-[10px] mx-0.5 mb-5 pt-2 px-[3px] pb-3'}`}>
@@ -49,7 +49,6 @@ function Sidebar({ activePage, appVersion, collapsed, onToggleCollapsed, onNavig
           </button>
         ))}
       </nav>
-      <footer className={`${collapsed ? 'hidden' : 'flex'} justify-between gap-2 mt-auto pt-[15px] px-[10px] pb-[3px] border-t border-border text-subtle text-[10px]`}><span>Com&amp;Dev KPI</span><span>{appVersion ? `v${appVersion}` : '—'}</span></footer>
     </aside>
   );
 }

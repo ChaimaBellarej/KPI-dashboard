@@ -129,15 +129,15 @@ async function getRepository() {
   return normalizeRepository(repository);
 }
 
-async function getBranches() {
+async function getBranches(projectKey = null) {
   const branches = await getPaginatedItems(`${getRepositoryPath()}/branches`);
-  return branches.map(normalizeBranch);
+  return branches.map((branch) => normalizeBranch(branch, projectKey));
 }
 
-async function getCommits() {
+async function getCommits(projectKey = null) {
   try {
     const commits = await getPaginatedItems(`${getRepositoryPath()}/commits`);
-    return commits.map(normalizeCommit);
+    return commits.map((commit) => normalizeCommit(commit, projectKey));
   } catch (error) {
     if (error.status === 409) return [];
     throw error;
@@ -151,7 +151,7 @@ async function getPullRequestReviews(pullRequestNumber) {
   );
 }
 
-async function getPullRequests() {
+async function getPullRequests(projectKey = null) {
   const pullRequests = await getPaginatedItems(`${getRepositoryPath()}/pulls`, { state: 'all' });
   const normalizedPullRequests = [];
 
@@ -161,7 +161,7 @@ async function getPullRequests() {
       request(`${getRepositoryPath()}/pulls/${encodeURIComponent(number)}`),
       getPullRequestReviews(number),
     ]);
-    normalizedPullRequests.push(normalizePullRequest(details || pullRequest, reviews));
+    normalizedPullRequests.push(normalizePullRequest(details || pullRequest, reviews, projectKey));
   }
 
   return normalizedPullRequests;
@@ -178,12 +178,12 @@ function collectReviewers(pullRequests) {
   return [...new Set(pullRequests.flatMap((pullRequest) => pullRequest.reviewers))];
 }
 
-async function getRepositoryData() {
+async function getRepositoryData(projectKey = null) {
   const [repository, branches, commits, pullRequests] = await Promise.all([
     getRepository(),
-    getBranches(),
-    getCommits(),
-    getPullRequests(),
+    getBranches(projectKey),
+    getCommits(projectKey),
+    getPullRequests(projectKey),
   ]);
   const authors = collectContributors(commits, pullRequests);
   const reviewers = collectReviewers(pullRequests);

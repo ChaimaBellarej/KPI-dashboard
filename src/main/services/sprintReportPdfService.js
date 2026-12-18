@@ -108,9 +108,9 @@ function renderBugs(report) {
   const items = boundedArray(bugs.items, REPORT_ARRAY_LIMITS.bugItems);
   const summary = `<div class="fact-grid four"><div><span>Total</span><strong>${limitedText(bugs.total)}</strong></div><div><span>Ouverts</span><strong>${limitedText(bugs.open)}</strong></div><div><span>Critiques</span><strong>${limitedText(bugs.critical)}</strong></div><div><span>Corrigés</span><strong>${limitedText(bugs.fixed)}</strong></div></div>`;
   if (!items.length) return `${summary}${renderEmpty('Aucun bug ouvert dans ce contexte.')}`;
-  return `${summary}<table><thead><tr><th>Bug</th><th>Intitulé</th><th>Criticité</th><th>Responsable</th><th>État</th></tr></thead><tbody>${items.map((bug) => `<tr>
+  return `${summary}<table><thead><tr><th>Bug</th><th>Intitulé</th><th>${report.source === 'jira' ? 'Priorité Jira / Sévérité' : 'Criticité'}</th><th>Responsable</th><th>État</th></tr></thead><tbody>${items.map((bug) => `<tr>
     <td><strong>${limitedText(bug.key, '—')}</strong></td><td>${limitedText(bug.title, '—')}</td>
-    <td>${limitedText(bug.severity || bug.priority, '—')}</td><td>${limitedText(bug.assignee, 'Non assigné')}</td><td>${limitedText(bug.status, '—')}</td>
+    <td>${report.source === 'jira' ? `Priorité : ${limitedText(bug.priority)}<br>Sévérité : ${limitedText(bug.severity)}` : limitedText(bug.severity || bug.priority, '—')}</td><td>${limitedText(bug.assignee, 'Non assigné')}</td><td>${limitedText(bug.status, '—')}</td>
   </tr>`).join('')}</tbody></table>`;
 }
 

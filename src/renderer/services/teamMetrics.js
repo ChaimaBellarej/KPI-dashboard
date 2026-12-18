@@ -19,6 +19,22 @@ function sum(items, key) {
   return items.reduce((total, item) => total + number(item?.[key]), 0);
 }
 
+function ticketPoints(ticket) {
+  const value = ticket?.points ?? ticket?.storyPoints;
+  return value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
+    ? Number(value)
+    : null;
+}
+
+function storyPointSummary(tickets) {
+  const values = tickets.map(ticketPoints);
+  const complete = values.every((value) => value !== null);
+  return Object.freeze({
+    complete,
+    total: complete ? values.reduce((total, value) => total + value, 0) : null,
+  });
+}
+
 function sameUser(left, right) {
   return Boolean(left && right) && String(left).toLowerCase() === String(right).toLowerCase();
 }
@@ -36,6 +52,18 @@ function unavailableLoad() {
   return Object.freeze({ key: 'unavailable', label: 'Indisponible' });
 }
 
+function getTeamViewCapabilities(data) {
+  const live = data?.source === 'jira' || data?.sources?.jira === 'real';
+  return Object.freeze({
+    live,
+    capacity: live ? data?.capabilities?.teamCapacity === true : true,
+    quality: live ? data?.capabilities?.teamQuality === true : true,
+    qa: live ? data?.capabilities?.qaMetrics === true : true,
+    roles: live ? data?.capabilities?.teamRoles === true : true,
+    githubCollective: data?.capabilities?.github === true || data?.sources?.github === 'real',
+  });
+}
+
 function addTicketDisplayData(data, tickets) {
   const sprintNames = new Map(data.sprints.map((sprint) => [String(sprint.id), sprint.name || sprint.id]));
   return tickets.map((ticket) => {
@@ -45,84 +73,99 @@ function addTicketDisplayData(data, tickets) {
 }
 
 function buildRealSprintBreakdown(data, context, linkedTickets, scopedTickets, username) {
+  const githubMetricsAvailable = Boolean(username);
   const sprintNames = new Map(data.sprints.map((sprint) => [String(sprint.id), sprint.name || sprint.id]));
   return context.sprintIds.map((sprintId) => {
     const tickets = linkedTickets.filter((ticket) => (ticket.sprintIds || []).map(String).includes(String(sprintId)));
     const activityTickets = scopedTickets.filter((ticket) => (ticket.sprintIds || []).map(String).includes(String(sprintId)));
     const done = tickets.filter((ticket) => ticket.status === 'Done');
-    const assignedPoints = sum(tickets, 'points');
-    const deliveredPoints = sum(done, 'points');
+    const pointSummary = storyPointSummary(tickets);
+    const assignedPoints = pointSummary.total;
+    const deliveredPoints = pointSummary.complete ? done.reduce((total, ticket) => total + ticketPoints(ticket), 0) : null;
     const authoredCommits = uniqueBy(activityTickets.flatMap((ticket) => ticket.github?.authoredCommits || [])
-      .filter((commit) => sameUser(commit.author, username)), (commit) => commit.sha);
+      .filter((commit) => sameUser(commit.authorLogin, username)), (commit) => commit.sha);
     const mergeCommits = uniqueBy(activityTickets.flatMap((ticket) => ticket.github?.mergeCommits || [])
-      .filter((commit) => sameUser(commit.author, username)), (commit) => commit.sha);
+      .filter((commit) => sameUser(commit.authorLogin, username)), (commit) => commit.sha);
     const pullRequests = uniqueBy(activityTickets.flatMap((ticket) => ticket.github?.pullRequests || [])
-      .filter((pullRequest) => sameUser(pullRequest.author, username)), (pullRequest) => pullRequest.number);
+      .filter((pullRequest) => sameUser(pullRequest.authorLogin, username)), (pullRequest) => pullRequest.number);
     const reviews = uniqueBy(activityTickets.flatMap((ticket) => ticket.github?.reviews || [])
-      .filter((review) => sameUser(review.author, username)), (review) => review.id);
+      .filter((review) => sameUser(review.authorLogin, username)), (review) => review.id);
     if (!tickets.length && !authoredCommits.length && !mergeCommits.length && !pullRequests.length && !reviews.length) {
       return null;
     }
-    const assigned = assignedPoints || tickets.length;
-    const delivered = assignedPoints ? deliveredPoints : done.length;
+    const assigned = pointSummary.complete ? assignedPoints : tickets.length;
+    const delivered = pointSummary.complete ? deliveredPoints : done.length;
     return Object.freeze({
       sprintId: String(sprintId),
       sprintName: sprintNames.get(String(sprintId)) || sprintId,
       assigned,
       delivered,
-      unit: assignedPoints ? 'points' : 'tickets',
-      deliveryRate: assigned ? Math.round((delivered / assigned) * 100) : 0,
+      unit: pointSummary.complete ? 'points' : 'tickets',
+      deliveryRate: assigned > 0 ? Math.round((delivered / assigned) * 100) : null,
+      storyPointsComplete: pointSummary.complete,
       activeTickets: tickets.filter((ticket) => ticket.status !== 'Done').length,
       blockedTickets: tickets.filter((ticket) => ticket.status === 'Blocked').length,
-      commits: authoredCommits.length,
-      mergeCommits: mergeCommits.length,
-      pullRequests: pullRequests.length,
-      mergedPullRequests: pullRequests.filter((pullRequest) => pullRequest.merged).length,
-      reviews: reviews.length,
-      approvals: reviews.filter((review) => review.state === 'APPROVED').length,
+      commits: githubMetricsAvailable ? authoredCommits.length : null,
+      mergeCommits: githubMetricsAvailable ? mergeCommits.length : null,
+      pullRequests: githubMetricsAvailable ? pullRequests.length : null,
+      mergedPullRequests: githubMetricsAvailable
+        ? pullRequests.filter((pullRequest) => pullRequest.merged).length
+        : null,
+      reviews: githubMetricsAvailable ? reviews.length : null,
+      approvals: githubMetricsAvailable
+        ? reviews.filter((review) => review.state === 'APPROVED').length
+        : null,
       quality: null,
     });
   }).filter(Boolean);
 }
 
-function createRealMembers(data, context) {
+function ticketsInTeamContext(data, context) {
   const sprintIds = new Set(context.sprintIds.map(String));
-  const scopedTickets = data.tickets.filter((ticket) => {
+  return data.tickets.filter((ticket) => {
     const ticketSprintIds = Array.isArray(ticket.sprintIds) ? ticket.sprintIds.map(String) : [];
     const sprintMatches = ticketSprintIds.some((sprintId) => sprintIds.has(sprintId));
     const epicMatches = !context.epicId || String(ticket.epicId) === String(context.epicId);
     const scopeMatches = context.scope === 'All' || ticket.platform === context.scope;
     return sprintMatches && epicMatches && scopeMatches;
   });
+}
 
+function createTicketMembers(data, context, scopedTickets = ticketsInTeamContext(data, context)) {
   return data.developers.map((developer) => {
-    const username = developer.username || developer.name;
-    const linkedTickets = scopedTickets.filter((ticket) => sameUser(ticket.assignee, username));
+    const githubLogin = developer.githubLogin || developer.username || null;
+    const githubMetricsAvailable = Boolean(githubLogin);
+    const linkedTickets = developer.jiraAccountId
+      ? scopedTickets.filter((ticket) => ticket.assigneeId === developer.jiraAccountId)
+      : [];
     const completedTickets = linkedTickets.filter((ticket) => ticket.status === 'Done');
     const authoredCommits = uniqueBy(
       scopedTickets.flatMap((ticket) => ticket.github?.authoredCommits || [])
-        .filter((commit) => sameUser(commit.author, username)),
+        .filter((commit) => sameUser(commit.authorLogin, githubLogin)),
       (commit) => commit.sha,
     );
     const mergeCommits = uniqueBy(
       scopedTickets.flatMap((ticket) => ticket.github?.mergeCommits || [])
-        .filter((commit) => sameUser(commit.author, username)),
+        .filter((commit) => sameUser(commit.authorLogin, githubLogin)),
       (commit) => commit.sha,
     );
     const pullRequests = uniqueBy(
       scopedTickets.flatMap((ticket) => ticket.github?.pullRequests || [])
-        .filter((pullRequest) => sameUser(pullRequest.author, username)),
+        .filter((pullRequest) => sameUser(pullRequest.authorLogin, githubLogin)),
       (pullRequest) => pullRequest.number,
     );
     const reviews = uniqueBy(
       scopedTickets.flatMap((ticket) => ticket.github?.reviews || [])
-        .filter((review) => sameUser(review.author, username)),
+        .filter((review) => sameUser(review.authorLogin, githubLogin)),
       (review) => review.id,
     );
-    const assignedStoryPoints = sum(linkedTickets, 'points');
-    const completedStoryPoints = sum(completedTickets, 'points');
-    const delivered = assignedStoryPoints ? completedStoryPoints : completedTickets.length;
-    const assigned = assignedStoryPoints || linkedTickets.length;
+    const pointSummary = storyPointSummary(linkedTickets);
+    const assignedStoryPoints = pointSummary.total;
+    const completedStoryPoints = pointSummary.complete
+      ? completedTickets.reduce((total, ticket) => total + ticketPoints(ticket), 0)
+      : null;
+    const delivered = pointSummary.complete ? completedStoryPoints : completedTickets.length;
+    const assigned = pointSummary.complete ? assignedStoryPoints : linkedTickets.length;
     const blockedTickets = linkedTickets.filter((ticket) => ticket.status === 'Blocked').length;
     const platforms = developer.teamPlatforms?.length
       ? developer.teamPlatforms
@@ -133,34 +176,39 @@ function createRealMembers(data, context) {
 
     return {
       memberId: `dev-${developer.id}`,
-      category: 'development',
-      categoryLabel: 'Développement',
-      name: developer.name || username,
-      username,
-      initials: developer.initials || String(username || '?').slice(0, 2).toUpperCase(),
-      role: developer.role || 'Rôle indisponible',
+      category: 'member',
+      categoryLabel: 'Membre Jira',
+      name: developer.name || githubLogin || 'Membre Jira',
+      username: githubLogin || '',
+      initials: developer.initials || String(developer.name || githubLogin || '?').slice(0, 2).toUpperCase(),
+      role: null,
       teamPlatforms: platforms,
-      isRealData: true,
+      isRealData: data.source === 'jira' || data.sources?.jira === 'real',
+      githubMetricsAvailable,
       capacity: null,
       utilization: null,
       loadStatus: unavailableLoad(),
       qualityRate: null,
-      deliveryRate: assigned ? Math.round((delivered / assigned) * 100) : 0,
+      deliveryRate: assigned > 0 ? Math.round((delivered / assigned) * 100) : null,
       assigned,
       delivered,
-      unit: assignedStoryPoints ? 'points' : 'tickets',
+      unit: pointSummary.complete ? 'points' : 'tickets',
       jiraAssignedTickets: linkedTickets.length,
       jiraCompletedTickets: completedTickets.length,
       assignedStoryPoints,
       completedStoryPoints,
       activeTickets: linkedTickets.filter((ticket) => ticket.status !== 'Done').length,
       blockedTickets,
-      authoredCommits: authoredCommits.length,
-      mergeCommits: mergeCommits.length,
-      pullRequests: pullRequests.length,
-      mergedPullRequests: pullRequests.filter((pullRequest) => pullRequest.merged).length,
-      reviews: reviews.length,
-      approvals: reviews.filter((review) => review.state === 'APPROVED').length,
+      authoredCommits: githubMetricsAvailable ? authoredCommits.length : null,
+      mergeCommits: githubMetricsAvailable ? mergeCommits.length : null,
+      pullRequests: githubMetricsAvailable ? pullRequests.length : null,
+      mergedPullRequests: githubMetricsAvailable
+        ? pullRequests.filter((pullRequest) => pullRequest.merged).length
+        : null,
+      reviews: githubMetricsAvailable ? reviews.length : null,
+      approvals: githubMetricsAvailable
+        ? reviews.filter((review) => review.state === 'APPROVED').length
+        : null,
       bugsLinked: linkedTickets.filter((ticket) => /bug|anomalie/i.test(String(ticket.type || ''))).length,
       testsExecuted: null,
       testsSuccessRate: null,
@@ -169,7 +217,7 @@ function createRealMembers(data, context) {
       linkedTickets: addTicketDisplayData(data, linkedTickets),
       linkedBugs,
       githubActivity: Object.freeze({ authoredCommits, mergeCommits, pullRequests, reviews }),
-      sprintBreakdown: buildRealSprintBreakdown(data, context, linkedTickets, scopedTickets, username),
+      sprintBreakdown: buildRealSprintBreakdown(data, context, linkedTickets, scopedTickets, githubLogin),
     };
   }).filter((member) => (
     member.jiraAssignedTickets > 0
@@ -354,11 +402,14 @@ function createMockTesters(data, context) {
 function getAttention(member) {
   const service = getPerformanceService();
   const thresholds = service.getThresholds();
-  if (member.isRealData) {
+  if (member.category === 'member') {
     if (member.blockedTickets > 0) {
       return { tone: 'warning', label: 'À surveiller', detail: `${member.blockedTickets} ticket${member.blockedTickets > 1 ? 's bloqués' : ' bloqué'}.` };
     }
-    if (member.jiraAssignedTickets > 0 && member.deliveryRate < thresholds.completion.targetAt) {
+    if (member.jiraAssignedTickets > 0 && member.deliveryRate === null) {
+      return { tone: 'unavailable', label: 'Indisponible', detail: 'Le taux de livraison ne peut pas être calculé avec un total planifié nul.' };
+    }
+    if (member.jiraAssignedTickets > 0 && member.deliveryRate !== null && member.deliveryRate < thresholds.completion.targetAt) {
       return { tone: 'warning', label: 'À surveiller', detail: `${member.jiraCompletedTickets} / ${member.jiraAssignedTickets} tickets terminés.` };
     }
     return { tone: 'stable', label: 'Stable', detail: 'Aucun blocage détecté dans les tickets sélectionnés.' };
@@ -383,7 +434,7 @@ function getAttention(member) {
 }
 
 function getRecommendation(member) {
-  if (member.isRealData) {
+  if (member.category === 'member') {
     if (member.blockedTickets > 0) return 'Traiter le ticket bloqué avant de poursuivre le périmètre.';
     if (member.activeTickets > 0) return 'Suivre les tickets Jira encore en cours sur le périmètre sélectionné.';
     return 'Aucune action prioritaire détectée dans les sources disponibles.';
@@ -401,9 +452,9 @@ function getRecommendation(member) {
 }
 
 function buildTeamMembers(data, context) {
-  const realData = data.sources?.github === 'real';
+  const realData = data.source === 'jira' || data.sources?.jira === 'real';
   const allMembers = realData
-    ? createRealMembers(data, context)
+    ? createTicketMembers(data, context)
     : [...createMockDevelopers(data, context), ...createMockTesters(data, context)];
   return Object.freeze(allMembers
     .filter((member) => context.scope === 'All' || member.teamPlatforms.includes(context.scope))
@@ -414,15 +465,15 @@ function buildTeamMembers(data, context) {
     })));
 }
 
-function filterTeamMembers(members, filters) {
+function filterTeamMembers(members, filters, capabilities = { roles: true, capacity: true, quality: true }) {
   const query = String(filters.query || '').trim().toLowerCase();
   const metric = (value) => (value === null || value === undefined ? -1 : number(value));
-  const attentionWeight = { critical: 2, warning: 1, stable: 0 };
+  const attentionWeight = { critical: 2, warning: 1, stable: 0, unavailable: -1 };
   return members.filter((member) => {
     const text = `${member.name} ${member.username} ${member.role} ${member.categoryLabel} ${member.teamPlatforms.join(' ')}`.toLowerCase();
     return (!query || text.includes(query))
-      && (filters.category === 'all' || member.category === filters.category)
-      && (filters.load === 'all' || member.loadStatus.key === filters.load);
+      && (!capabilities.roles || filters.category === 'all' || member.category === filters.category)
+      && (!capabilities.capacity || filters.load === 'all' || member.loadStatus.key === filters.load);
   }).sort((first, second) => {
     const values = {
       attention: [attentionWeight[first.attention.tone], attentionWeight[second.attention.tone]],
@@ -430,14 +481,18 @@ function filterTeamMembers(members, filters) {
       load: [metric(first.utilization), metric(second.utilization)],
       quality: [metric(first.qualityRate), metric(second.qualityRate)],
     };
-    const [firstValue, secondValue] = values[filters.sort] || values.attention;
+    const requestedSort = (filters.sort === 'load' && !capabilities.capacity)
+      || (filters.sort === 'quality' && !capabilities.quality)
+      ? 'attention'
+      : filters.sort;
+    const [firstValue, secondValue] = values[requestedSort] || values.attention;
     return secondValue - firstValue || first.name.localeCompare(second.name, 'fr');
   });
 }
 
-function buildTeamSummary(members, data, scopedTickets) {
-  const capacityAvailable = data.capabilities?.teamCapacity !== false;
-  const attentionCount = members.filter((member) => member.attention.tone !== 'stable').length;
+function buildTeamSummary(members, data, scopedTickets, capabilities = getTeamViewCapabilities(data)) {
+  const capacityAvailable = capabilities.capacity;
+  const attentionCount = members.filter((member) => ['warning', 'critical'].includes(member.attention.tone)).length;
   const overloadedCount = members.filter((member) => member.loadStatus.key === 'overloaded').length;
   const averageLoad = capacityAvailable && members.length
     ? Math.round(sum(members, 'utilization') / members.length)
@@ -446,6 +501,7 @@ function buildTeamSummary(members, data, scopedTickets) {
     members: members.length,
     developers: members.filter((member) => member.category === 'development').length,
     testers: members.filter((member) => member.category === 'qa').length,
+    jiraMembers: members.filter((member) => member.category === 'member').length,
     averageLoad,
     attentionCount,
     overloadedCount,
@@ -455,12 +511,58 @@ function buildTeamSummary(members, data, scopedTickets) {
 
 function getScopedTickets(data, context) {
   if (data.source !== 'jira') return data.tickets;
-  const sprintIds = new Set(context.sprintIds.map(String));
-  return data.tickets.filter((ticket) => (
-    (ticket.sprintIds || []).map(String).some((id) => sprintIds.has(id))
-    && (!context.epicId || String(ticket.epicId) === String(context.epicId))
-    && (context.scope === 'All' || ticket.platform === context.scope)
-  ));
+  return ticketsInTeamContext(data, context);
 }
 
-export { buildTeamMembers, buildTeamSummary, filterTeamMembers, getScopedTickets };
+// Only the Team screen previews the Live contract. Shared Mock reports keep their original fixtures.
+function getTeamPageData(data, context) {
+  const capabilities = getTeamViewCapabilities(data);
+  if (data.source !== 'mock') {
+    return { capabilities, members: buildTeamMembers(data, context), tickets: getScopedTickets(data, context) };
+  }
+  // The demo tickets identify assignees by fixture name, not by Jira account or GitHub login.
+  const tickets = ticketsInTeamContext(data, context).map((ticket) => ({
+    ...ticket,
+    assigneeId: ticket.assignee && ticket.assignee !== 'Non assigné' ? `mock:${ticket.assignee}` : null,
+  }));
+  const assignees = new Map(tickets.filter((ticket) => ticket.assigneeId)
+    .map((ticket) => [ticket.assigneeId, ticket.assignee]));
+  const developers = [...assignees].map(([id, name]) => ({ id, jiraAccountId: id, name }));
+  const bugs = tickets.filter((ticket) => /bug|anomalie/i.test(ticket.type || ''))
+    .map((ticket) => ({ id: ticket.id, title: ticket.title, status: ticket.status === 'Done' ? 'Closed' : 'Open' }));
+  const members = createTicketMembers({ ...data, developers, bugs }, context, tickets)
+    .map((member) => ({ ...member, attention: getAttention(member), recommendation: getRecommendation(member) }));
+  return {
+    capabilities: { ...capabilities, simulated: true, capacity: false, quality: false, qa: false, roles: false },
+    tickets, members,
+  };
+}
+
+// Collective linked activity does not depend on identifying individual Jira users.
+function buildScopedGithubSummary(data, context) {
+  const keys = ['authoredCommits', 'mergeCommits', 'pullRequests', 'mergedPullRequests', 'reviews', 'approvals'];
+  if (data.capabilities?.github !== true) return Object.freeze(Object.fromEntries(keys.map((key) => [key, null])));
+  const tickets = getScopedTickets(data, context);
+  const commits = uniqueBy(tickets.flatMap((ticket) => ticket.github?.authoredCommits || []), (item) => item.sha);
+  const merges = uniqueBy(tickets.flatMap((ticket) => ticket.github?.mergeCommits || []), (item) => item.sha);
+  const prs = uniqueBy(tickets.flatMap((ticket) => ticket.github?.pullRequests || []), (item) => item.number ?? item.id);
+  const reviews = uniqueBy(tickets.flatMap((ticket) => ticket.github?.reviews || []), (item) => item.id);
+  return Object.freeze({
+    authoredCommits: commits.length,
+    mergeCommits: merges.length,
+    pullRequests: prs.length,
+    mergedPullRequests: prs.filter((item) => item.merged).length,
+    reviews: reviews.length,
+    approvals: reviews.filter((item) => item.state === 'APPROVED').length,
+  });
+}
+
+export {
+  getTeamPageData,
+  buildTeamMembers,
+  buildTeamSummary,
+  filterTeamMembers,
+  getScopedTickets,
+  getTeamViewCapabilities,
+  buildScopedGithubSummary,
+};

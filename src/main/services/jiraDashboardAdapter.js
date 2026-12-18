@@ -4,6 +4,32 @@ function number(value) {
   return Number.isFinite(Number(value)) ? Number(value) : 0;
 }
 
+function finiteNumberOrNull(value) {
+  return value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
+    ? Number(value)
+    : null;
+}
+
+function summarizeStoryPoints(tickets) {
+  const values = tickets.map((ticket) => finiteNumberOrNull(ticket.points ?? ticket.storyPoints));
+  const knownTicketCount = values.filter((value) => value !== null).length;
+  const missingTicketCount = values.length - knownTicketCount;
+  const complete = missingTicketCount === 0;
+  const status = complete ? 'complete' : knownTicketCount ? 'partial' : 'unavailable';
+  const plannedPoints = complete ? values.reduce((total, value) => total + value, 0) : null;
+  const deliveredPoints = complete
+    ? tickets.reduce((total, ticket, index) => total + (ticket.status === 'Done' ? values[index] : 0), 0)
+    : null;
+  return Object.freeze({
+    status,
+    complete,
+    knownTicketCount,
+    missingTicketCount,
+    plannedPoints,
+    deliveredPoints,
+  });
+}
+
 function unique(values) {
   return [...new Set(values.filter((value) => value !== null && value !== undefined && value !== ''))];
 }
@@ -24,11 +50,21 @@ function toPlatform(scope) {
   return null;
 }
 
+function toGitHubBranch(branch = {}) {
+  return Object.freeze({
+    name: escapeHtml(branch.name),
+    sha: branch.sha || null,
+    protected: branch.protected === true,
+    jiraKey: branch.jiraKey || null,
+  });
+}
+
 function toGitHubCommit(commit = {}) {
   return Object.freeze({
     sha: commit.sha || null,
     message: escapeHtml(commit.message) || '',
     author: escapeHtml(commit.author) || 'Auteur inconnu',
+    authorLogin: escapeHtml(commit.authorLogin),
     date: commit.date || null,
     url: commit.url || null,
     jiraKey: commit.jiraKey || null,
@@ -40,6 +76,7 @@ function toGitHubReview(review = {}) {
   return Object.freeze({
     id: review.id ?? null,
     author: escapeHtml(review.author) || 'Auteur inconnu',
+    authorLogin: escapeHtml(review.authorLogin),
     state: review.state || null,
     submittedAt: review.submittedAt || null,
     commitSha: review.commitSha || null,
@@ -66,6 +103,7 @@ function toGitHubPullRequest(pullRequest = {}) {
     number: pullRequest.number,
     title: escapeHtml(pullRequest.title) || '',
     author: escapeHtml(pullRequest.author) || 'Auteur inconnu',
+    authorLogin: escapeHtml(pullRequest.authorLogin),
     status: pullRequest.merged ? 'Merged' : pullRequest.state === 'open' ? 'Open' : 'Closed',
     state: pullRequest.state || null,
     merged: pullRequest.merged === true,
@@ -88,17 +126,20 @@ function toGitHubPullRequest(pullRequest = {}) {
 }
 
 function toGitHubActivity(activity = {}) {
+  const branches = (activity.branches || []).map(toGitHubBranch);
   const commits = (activity.commits || []).map(toGitHubCommit);
   const authoredCommits = commits.filter((commit) => !commit.isMergeCommit);
   const mergeCommits = commits.filter((commit) => commit.isMergeCommit);
   const pullRequests = (activity.pullRequests || []).map(toGitHubPullRequest);
   const reviews = (activity.reviews || []).map(toGitHubReview);
   return Object.freeze({
+    branches: Object.freeze(branches),
     commits: Object.freeze(commits),
     authoredCommits: Object.freeze(authoredCommits),
     mergeCommits: Object.freeze(mergeCommits),
     pullRequests: Object.freeze(pullRequests),
     reviews: Object.freeze(reviews),
+    branchCount: branches.length,
     commitCount: commits.length,
     authoredCommitCount: authoredCommits.length,
     mergeCommitCount: mergeCommits.length,
@@ -126,8 +167,8 @@ function toTicket(issue) {
     status: issue.status,
     rawStatus: escapeHtml(issue.rawStatus),
     priority: escapeHtml(issue.priority),
-    points: number(issue.storyPoints),
-    storyPoints: number(issue.storyPoints),
+    points: finiteNumberOrNull(issue.storyPoints),
+    storyPoints: finiteNumberOrNull(issue.storyPoints),
     assignee: escapeHtml(issue.assignee) || 'Non assigné',
     assigneeId: issue.assigneeId || null,
     reporter: escapeHtml(issue.reporter),
@@ -158,13 +199,19 @@ function countStatuses(tickets) {
 function createPlatformSummary(tickets, bugs, platform) {
   const platformTickets = tickets.filter((ticket) => ticket.platform === platform);
   const platformBugs = bugs.filter((bug) => bug.platform === platform);
+  const points = summarizeStoryPoints(platformTickets);
   return Object.freeze({
-    plannedPoints: platformTickets.reduce((total, ticket) => total + ticket.points, 0),
-    deliveredPoints: platformTickets.filter((ticket) => ticket.status === 'Done').reduce((total, ticket) => total + ticket.points, 0),
+    plannedPoints: points.plannedPoints,
+    deliveredPoints: points.deliveredPoints,
+    storyPointsStatus: points.status,
+    ticketsWithStoryPoints: points.knownTicketCount,
+    ticketsMissingStoryPoints: points.missingTicketCount,
     tickets: countStatuses(platformTickets),
     openBugs: platformBugs.filter((bug) => bug.status !== 'Closed').length,
     fixedBugs: platformBugs.filter((bug) => bug.status === 'Closed').length,
-    criticalBugs: platformBugs.filter((bug) => bug.status !== 'Closed' && bug.severity === 'Critical').length,
+    criticalBugs: platformBugs.some((bug) => bug.status !== 'Closed' && !bug.severity)
+      ? null
+      : platformBugs.filter((bug) => bug.status !== 'Closed' && bug.severity === 'Critical').length,
   });
 }
 
@@ -177,19 +224,24 @@ function createBug(ticket) {
     id: ticket.id,
     title: ticket.title,
     platform: ticket.platform,
-    severity: ticket.priority,
+    source: 'jira',
+    priority: ticket.priority,
+    severity: null,
+    // Open/Closed is the lifecycle used by the calculators; retain the Jira status separately.
+    rawStatus: ticket.rawStatus,
+    jiraStatus: ticket.rawStatus || ticket.status,
     status: ticket.status === 'Done' ? 'Closed' : 'Open',
     assignee: ticket.assignee,
     reporter: ticket.reporter,
     createdAt: ticket.createdAt,
     updatedAt: ticket.updatedAt,
     ageDays,
-    impact: ticket.priority,
+    impact: null,
     environment: null,
-    linkedTicket: ticket.id,
+    linkedTicket: null,
     targetDays: null,
     description: ticket.description,
-    recommendation: '',
+    recommendation: null,
     epicId: ticket.epicId,
     sprintId: ticket.sprintId,
     sprintIds: [...ticket.sprintIds],
@@ -200,8 +252,7 @@ function createSprint(sprint, tickets, bugs) {
   const sprintId = String(sprint.id);
   const sprintTickets = tickets.filter((ticket) => ticket.sprintIds.includes(sprintId));
   const sprintBugs = bugs.filter((bug) => bug.sprintIds.includes(sprintId));
-  const plannedPoints = sprintTickets.reduce((total, ticket) => total + ticket.points, 0);
-  const deliveredPoints = sprintTickets.filter((ticket) => ticket.status === 'Done').reduce((total, ticket) => total + ticket.points, 0);
+  const points = summarizeStoryPoints(sprintTickets);
   const statusNames = { active: 'En cours', closed: 'Terminé', future: 'À venir' };
 
   return Object.freeze({
@@ -214,8 +265,11 @@ function createSprint(sprint, tickets, bugs) {
     endDate: sprint.endDate || null,
     completeDate: sprint.completeDate || null,
     boardId: sprint.boardId ?? null,
-    plannedPoints,
-    deliveredPoints,
+    plannedPoints: points.plannedPoints,
+    deliveredPoints: points.deliveredPoints,
+    storyPointsStatus: points.status,
+    ticketsWithStoryPoints: points.knownTicketCount,
+    ticketsMissingStoryPoints: points.missingTicketCount,
     tickets: countStatuses(sprintTickets),
     openBugs: sprintBugs.filter((bug) => bug.status !== 'Closed').length,
     platforms: Object.freeze({
@@ -228,7 +282,7 @@ function createSprint(sprint, tickets, bugs) {
 
 function calculateDaysRemaining(endDate) {
   const end = endDate ? new Date(endDate) : null;
-  if (!end || Number.isNaN(end.getTime())) return 0;
+  if (!end || Number.isNaN(end.getTime())) return null;
   return Math.max(0, Math.ceil((end.getTime() - Date.now()) / DAY_MS));
 }
 
@@ -240,15 +294,27 @@ function createAssignees(tickets) {
       name: ticket.assignee,
       ticketIds: [],
       storyPoints: 0,
+      storyPointsStatus: 'complete',
+      ticketsWithStoryPoints: 0,
+      ticketsMissingStoryPoints: 0,
       platforms: [],
     };
     current.ticketIds.push(ticket.id);
-    current.storyPoints += ticket.points;
+    const points = finiteNumberOrNull(ticket.points ?? ticket.storyPoints);
+    if (points === null) {
+      current.storyPointsStatus = current.ticketsWithStoryPoints ? 'partial' : 'unavailable';
+      current.ticketsMissingStoryPoints += 1;
+    } else {
+      current.storyPoints += points;
+      current.ticketsWithStoryPoints += 1;
+      if (current.ticketsMissingStoryPoints) current.storyPointsStatus = 'partial';
+    }
     if (ticket.platform) current.platforms.push(ticket.platform);
     assignees.set(ticket.assigneeId, current);
   });
   return [...assignees.values()].map((assignee) => Object.freeze({
     ...assignee,
+    storyPoints: assignee.storyPointsStatus === 'complete' ? assignee.storyPoints : null,
     ticketIds: Object.freeze(unique(assignee.ticketIds)),
     platforms: Object.freeze(unique(assignee.platforms)),
   }));
@@ -267,66 +333,82 @@ function uniqueBy(items, getKey) {
   return [...values.values()];
 }
 
-function getInitials(username) {
-  const chunks = String(username || '').split(/[^A-Za-z0-9]+/).filter(Boolean);
+function getInitials(name) {
+  const chunks = String(name || '').split(/[^A-Za-z0-9À-ÿ]+/).filter(Boolean);
   if (chunks.length > 1) return chunks.slice(0, 2).map((chunk) => chunk[0]).join('').toUpperCase();
-  return String(username || '?').slice(0, 2).toUpperCase();
+  return String(name || '?').slice(0, 2).toUpperCase();
 }
 
 function createDevelopers(tickets, linkedData, githubData) {
-  const detectedUsers = linkedData?.metadata?.githubUsers || [];
-  const usernames = unique(tickets.map((ticket) => {
-    const exactUser = detectedUsers.find((user) => sameUser(user, ticket.assignee));
-    return exactUser || null;
-  }));
+  const jiraUsers = new Map();
+  tickets.filter((ticket) => ticket.assigneeId).forEach((ticket) => {
+    if (!jiraUsers.has(ticket.assigneeId)) {
+      jiraUsers.set(ticket.assigneeId, Object.freeze({
+        accountId: ticket.assigneeId,
+        displayName: ticket.assignee,
+        githubLogin: ticket.github?.matchedGitHubUser || null,
+      }));
+    }
+  });
   const ticketsWithGitHub = tickets.filter((ticket) => (
     ticket.github.commitCount || ticket.github.pullRequestCount || ticket.github.reviewCount
   ));
 
-  return usernames.map((username) => {
-    const assignedTickets = tickets.filter((ticket) => sameUser(ticket.assignee, username));
+  return [...jiraUsers.values()].map(({ accountId, displayName, githubLogin }) => {
+    const assignedTickets = tickets.filter((ticket) => ticket.assigneeId === accountId);
     const completedTickets = assignedTickets.filter((ticket) => ticket.status === 'Done');
+    const assignedPointSummary = summarizeStoryPoints(assignedTickets);
     const authoredCommits = uniqueBy(
       ticketsWithGitHub.flatMap((ticket) => ticket.github.authoredCommits)
-        .filter((commit) => sameUser(commit.author, username)),
+        .filter((commit) => sameUser(commit.authorLogin, githubLogin)),
       (commit) => commit.sha,
     );
     const mergeCommits = uniqueBy(
       ticketsWithGitHub.flatMap((ticket) => ticket.github.mergeCommits)
-        .filter((commit) => sameUser(commit.author, username)),
+        .filter((commit) => sameUser(commit.authorLogin, githubLogin)),
       (commit) => commit.sha,
     );
     const pullRequests = uniqueBy(
       ticketsWithGitHub.flatMap((ticket) => ticket.github.pullRequests)
-        .filter((pullRequest) => sameUser(pullRequest.author, username)),
+        .filter((pullRequest) => sameUser(pullRequest.authorLogin, githubLogin)),
       (pullRequest) => pullRequest.number,
     );
     const reviews = uniqueBy(
       ticketsWithGitHub.flatMap((ticket) => ticket.github.reviews)
-        .filter((review) => sameUser(review.author, username)),
+        .filter((review) => sameUser(review.authorLogin, githubLogin)),
       (review) => review.id,
     );
     const teamPlatforms = unique(assignedTickets.map((ticket) => ticket.platform));
 
     return Object.freeze({
-      id: username,
-      username,
-      name: username,
-      initials: getInitials(username),
+      id: accountId,
+      jiraAccountId: accountId,
+      username: githubLogin,
+      githubLogin,
+      githubAssociationStatus: githubLogin ? 'mapped' : 'unmapped',
+      name: displayName,
+      initials: getInitials(displayName),
       role: 'Rôle indisponible',
       teamPlatforms: Object.freeze(teamPlatforms),
       capacityPoints: null,
-      assignedPoints: assignedTickets.reduce((total, ticket) => total + ticket.points, 0),
-      deliveredPoints: completedTickets.reduce((total, ticket) => total + ticket.points, 0),
+      assignedPoints: assignedPointSummary.plannedPoints,
+      deliveredPoints: assignedPointSummary.complete
+        ? completedTickets.reduce((total, ticket) => total + finiteNumberOrNull(ticket.points), 0)
+        : null,
+      storyPointsStatus: assignedPointSummary.status,
       availabilityPercent: null,
       activeTickets: assignedTickets.filter((ticket) => ticket.status !== 'Done').length,
-      commits: authoredCommits.length,
-      authoredCommits: authoredCommits.length,
-      mergeCommits: mergeCommits.length,
-      pullRequests: pullRequests.length,
-      mergedPullRequests: pullRequests.filter((pullRequest) => pullRequest.merged).length,
-      reviews: reviews.length,
-      approvals: reviews.filter((review) => review.state === 'APPROVED').length,
+      commits: githubLogin ? authoredCommits.length : null,
+      authoredCommits: githubLogin ? authoredCommits.length : null,
+      mergeCommits: githubLogin ? mergeCommits.length : null,
+      pullRequests: githubLogin ? pullRequests.length : null,
+      mergedPullRequests: githubLogin
+        ? pullRequests.filter((pullRequest) => pullRequest.merged).length
+        : null,
+      reviews: githubLogin ? reviews.length : null,
+      approvals: githubLogin
+        ? reviews.filter((review) => review.state === 'APPROVED').length
+        : null,
       codeQuality: null,
       mainRepository: githubData?.repository?.fullName || null,
       skills: Object.freeze([]),
@@ -339,13 +421,23 @@ function createDevelopers(tickets, linkedData, githubData) {
 
 function createGitHubActivitySummary(githubData, linkedData) {
   const unlinked = linkedData?.unlinkedGithub || {};
+  const branches = githubData?.branches || [];
+  const commits = githubData?.commits || [];
+  const pullRequests = githubData?.pullRequests || [];
   return Object.freeze({
     repository: githubData?.repository || null,
-    stats: githubData?.stats || {},
+    stats: Object.freeze({
+      ...(githubData?.stats || {}),
+      linkedBranches: Math.max(0, branches.length - number(unlinked.branchCount)),
+      linkedCommits: Math.max(0, commits.length - number(unlinked.commitCount)),
+      linkedPullRequests: Math.max(0, pullRequests.length - number(unlinked.pullRequestCount)),
+    }),
     unlinked: Object.freeze({
+      branches: Object.freeze((unlinked.branches || []).map(toGitHubBranch)),
       commits: Object.freeze((unlinked.commits || []).map(toGitHubCommit)),
       pullRequests: Object.freeze((unlinked.pullRequests || []).map(toGitHubPullRequest)),
       reviews: Object.freeze((unlinked.reviews || []).map(toGitHubReview)),
+      branchCount: number(unlinked.branchCount),
       commitCount: number(unlinked.commitCount),
       pullRequestCount: number(unlinked.pullRequestCount),
       reviewCount: number(unlinked.reviewCount),
@@ -371,13 +463,18 @@ function toDashboardData(jiraData, githubData = {}, linkedData = {}) {
     return Object.freeze({
       id: epic.key,
       key: epic.key,
-      name: escapeHtml(epic.summary) || epic.key,
+      // Keep Jira text verbatim: React escapes it at rendering time, not in the data model.
+      name: epic.summary || epic.key,
       status: escapeHtml(epic.rawStatus || epic.status),
       objective: escapeHtml(epic.description) || 'Objectif non renseigné dans Jira.',
       owner: escapeHtml(epic.assignee) || 'Non assigné',
       sprintIds: Object.freeze(unique(epicTickets.flatMap((ticket) => ticket.sprintIds))),
     });
   });
+  const linkedPullRequests = uniqueBy(
+    tickets.flatMap((ticket) => ticket.github.pullRequests || []),
+    (pullRequest) => pullRequest.number,
+  );
 
   return Object.freeze({
     source: 'jira',
@@ -388,7 +485,7 @@ function toDashboardData(jiraData, githubData = {}, linkedData = {}) {
     currentSprint: Object.freeze({
       ...currentSprint,
       plannedStoryPoints: currentSprint.plannedPoints,
-      previousVelocity: 0,
+      previousVelocity: null,
       daysRemaining: calculateDaysRemaining(currentSprint.endDate),
     }),
     tickets: Object.freeze(tickets),
@@ -396,7 +493,7 @@ function toDashboardData(jiraData, githubData = {}, linkedData = {}) {
     bugs: Object.freeze(bugs),
     developers: Object.freeze(createDevelopers(tickets, linkedData, githubData)),
     testers: Object.freeze([]),
-    pullRequests: Object.freeze((githubData.pullRequests || []).map(toGitHubPullRequest)),
+    pullRequests: Object.freeze(linkedPullRequests),
     githubActivity: createGitHubActivitySummary(githubData, linkedData),
     teamSprintStats: Object.freeze({}),
     bugTrend: Object.freeze(sprints.map((sprint) => Object.freeze({

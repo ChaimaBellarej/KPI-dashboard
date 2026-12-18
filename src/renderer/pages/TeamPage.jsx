@@ -7,7 +7,11 @@ import TeamSummary from '../components/team/TeamSummary';
 import { useSharedDashboardData } from '../contexts/DashboardDataContext';
 import useDashboardFilters from '../hooks/useDashboardFilters';
 import useKpiThresholds from '../hooks/useKpiThresholds';
-import { buildTeamMembers, buildTeamSummary, filterTeamMembers, getScopedTickets } from '../services/teamMetrics';
+import {
+  buildTeamSummary,
+  filterTeamMembers,
+  getTeamPageData,
+} from '../services/teamMetrics';
 
 const initialFilters = Object.freeze({ query: '', category: 'all', load: 'all', sort: 'attention' });
 const retryButton = 'tw-button min-h-[34px] inline-flex items-center justify-center gap-[7px] px-[11px] border border-border rounded-control bg-[#fbfcfa] font-sans text-muted text-button font-bold cursor-pointer hover:border-[#cfe5bd] hover:bg-brand-soft hover:text-[#397708]';
@@ -33,13 +37,19 @@ function TeamPage() {
     return <section className={statePanel}><span className={stateIcon} aria-hidden="true"><AppIcon name="users" size={20} /></span><div><h2 className={stateTitle}>Aucune donnée d’équipe</h2><p className={stateCopy}>Un Epic et un sprint sont nécessaires pour construire la vue.</p></div></section>;
   }
 
-  let members;
   let visibleMembers;
   let summary;
+  let capabilities;
   try {
-    members = buildTeamMembers(data, contextState.context);
-    visibleMembers = filterTeamMembers(members, filters);
-    summary = buildTeamSummary(visibleMembers, data, getScopedTickets(data, contextState.context));
+    const page = getTeamPageData(data, contextState.context);
+    capabilities = page.capabilities;
+    visibleMembers = filterTeamMembers(page.members, filters, capabilities);
+    summary = buildTeamSummary(
+      visibleMembers,
+      data,
+      page.tickets,
+      capabilities,
+    );
   } catch {
     return <section className={statePanel}><span className={`${stateIcon} ${errorIcon}`} aria-hidden="true"><AppIcon name="alert" size={20} /></span><div><h2 className={stateTitle}>Calcul de l’équipe indisponible</h2><p className={stateCopy}>Les données reçues ne permettent pas de calculer les métriques de l’équipe.</p></div></section>;
   }
@@ -59,9 +69,10 @@ function TeamPage() {
         filters={filters}
         onFiltersChange={setFilters}
         onReset={resetFilters}
+        capabilities={capabilities}
       />
-      <TeamSummary summary={summary} realData={data.sources?.github === 'real'} />
-      <TeamGrid members={visibleMembers} sprintCount={contextState.context.sprintIds.length} onReset={resetFilters} />
+      <TeamSummary summary={summary} capabilities={capabilities} />
+      <TeamGrid members={visibleMembers} sprintCount={contextState.context.sprintIds.length} onReset={resetFilters} capabilities={capabilities} />
     </section>
   );
 }

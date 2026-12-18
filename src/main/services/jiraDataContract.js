@@ -26,7 +26,10 @@ function normalizeStatus(status = {}) {
   const category = String(status.statusCategory?.key || '').toLowerCase();
   if (comparableName.includes('block')) return 'Blocked';
   if (category === 'done') return 'Done';
-  if (comparableName.includes('review') || comparableName.includes('test') || comparableName.includes('qa')) return 'Testing';
+  // The existing Testing bucket also covers code review; preserve the exact Jira name in rawStatus.
+  // Match the French word, not unrelated labels such as "Imprevue".
+  if (/\brevue\b/.test(comparableName) || comparableName.includes('review')
+    || comparableName.includes('test') || comparableName.includes('qa')) return 'Testing';
   if (category === 'indeterminate') return 'In Progress';
   return 'To Do';
 }
@@ -115,7 +118,10 @@ function normalizeIssue(issue = {}, fieldIds = {}) {
     assignee: fields.assignee?.displayName || 'Non assigné',
     assigneeId: fields.assignee?.accountId || null,
     reporter: fields.reporter?.displayName || null,
-    storyPoints: Number.isFinite(Number(storyPointsValue)) ? Number(storyPointsValue) : 0,
+    storyPoints: storyPointsValue !== null && storyPointsValue !== undefined && storyPointsValue !== ''
+      && Number.isFinite(Number(storyPointsValue))
+      ? Number(storyPointsValue)
+      : null,
     priority: fields.priority?.name || null,
     scope: normalizeScope(labels),
     type,

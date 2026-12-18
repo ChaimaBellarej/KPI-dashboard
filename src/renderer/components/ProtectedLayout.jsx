@@ -14,7 +14,7 @@ function getInitialCollapsedState() {
   return window.matchMedia('(max-width: 900px)').matches;
 }
 
-function ProtectedLayout({ activePage, appVersion, user, onNavigate, onLogout, children }) {
+function ProtectedLayout({ activePage, user, onNavigate, onLogout, children }) {
   const [collapsed, setCollapsed] = useState(getInitialCollapsedState);
 
   useEffect(() => {
@@ -29,7 +29,6 @@ function ProtectedLayout({ activePage, appVersion, user, onNavigate, onLogout, c
     <div className={`react-app-shell h-screen grid grid-cols-[var(--sidebar-width)_minmax(0,1fr)] overflow-hidden bg-background transition-[grid-template-columns] duration-[250ms] ease-[ease] ${collapsed ? 'react-app-shell--collapsed [--sidebar-width:var(--sidebar-collapsed-width)]' : '[--sidebar-width:var(--sidebar-expanded-width)]'}`}>
       <Sidebar
         activePage={activePage}
-        appVersion={appVersion}
         collapsed={collapsed}
         onToggleCollapsed={() => setCollapsed((current) => !current)}
         onNavigate={onNavigate}

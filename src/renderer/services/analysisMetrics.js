@@ -1,5 +1,5 @@
 import { buildDashboardAlerts } from './dashboardAlerts';
-import { buildDashboardKpiVariations } from './dashboardKpiHistory';
+import { buildDashboardKpiVariations, createHistoryContextKey, createHistoryRequest } from './dashboardKpiHistory';
 import { calculateDashboardMetrics } from './dashboardMetrics';
 
 function getPerformanceService() {
@@ -47,6 +47,40 @@ function getMatrixLevel(item, dimension) {
   return 'low';
 }
 
+// Live axes describe a technical grouping, never business impact or a Jira urgency field.
+function liveMatrixItem(item, tickets) {
+  const priority = item.data.priority;
+  const priorityLevel = ['Critique', 'Élevé', 'Critical', 'Highest', 'High'].includes(priority)
+    ? 'high'
+    : ['Modéré', 'Major', 'Medium'].includes(priority)
+      ? 'medium'
+      : ['Low', 'Lowest'].includes(priority) ? 'low' : null;
+  // A Live bug is itself a Jira issue. Match its identifier, not a fabricated ticket relation.
+  const ticket = item.kind === 'ticket' ? item.data : tickets.find((value) => String(value.id) === String(item.data.id));
+  const blocked = ticket?.status === 'Blocked';
+  const followUpLevel = blocked ? 'high' : null;
+  const criteria = [
+    priorityLevel
+      ? `Priorité Jira « ${priority} » regroupée par la règle interne ; ce n’est pas un impact métier.`
+      : priority ? `Priorité Jira « ${priority} » non reconnue par les règles de regroupement.` : 'Priorité Jira indisponible.',
+    blocked
+      ? `Statut Jira « ${ticket.rawStatus || ticket.status} » normalisé en Blocked : signal de suivi fort selon la règle interne.`
+      : 'Signal de suivi indisponible : aucun critère suffisant parmi les données chargées. L’absence de blocage ne prouve pas une faible urgence.',
+    'L’âge seul et la date de fin du sprint ne déterminent pas ce signal. Aucun SLA ni urgence Jira n’est fourni par le contrat actuel.',
+  ];
+  return Object.freeze({
+    ...item,
+    id: item.data.id,
+    title: item.data.title || item.data.summary || 'Élément sans titre',
+    mode: 'live-prioritization',
+    priorityLevel,
+    followUpLevel,
+    classified: priorityLevel !== null && followUpLevel !== null,
+    jiraStatus: ticket?.rawStatus || item.data.rawStatus || null,
+    criteria: Object.freeze(criteria),
+  });
+}
+
 function buildMatrix(data, metrics, context) {
   const tickets = (data.tickets || []).filter((ticket) => sameContext(ticket, data, metrics, context));
   const ticketIds = new Set(tickets.map((ticket) => String(ticket.id)));
@@ -61,6 +95,20 @@ function buildMatrix(data, metrics, context) {
     return bug.linkedTicket && ticketIds.has(String(bug.linkedTicket))
       && (context.scope === 'All' || bug.platform === context.scope);
   });
+  if (data.source === 'jira') {
+    const bugIds = new Set(bugs.map((bug) => String(bug.id)));
+    const liveItems = [
+      ...bugs.map((bug) => ({ kind: 'bug', data: bug })),
+      ...tickets.filter((ticket) => ticket.status === 'Blocked' && !bugIds.has(String(ticket.id)))
+        .map((ticket) => ({ kind: 'ticket', data: ticket })),
+    ].map((item) => liveMatrixItem(item, tickets));
+    return Object.freeze({
+      available: true,
+      mode: 'live-prioritization',
+      items: Object.freeze(liveItems.filter((item) => item.classified)),
+      unclassifiedItems: Object.freeze(liveItems.filter((item) => !item.classified)),
+    });
+  }
   const items = [
     ...bugs.map((bug) => ({ kind: 'bug', data: bug })),
     ...tickets.filter((ticket) => ticket.status === 'Blocked').map((ticket) => ({ kind: 'ticket', data: ticket })),
@@ -78,6 +126,12 @@ function compact(values) {
   return values.filter((value) => value !== null && value !== undefined && value !== '');
 }
 
+function finiteMetric(value) {
+  return value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
+    ? Number(value)
+    : null;
+}
+
 function toDetailItem(kind, source) {
   if (!source) return null;
   if (kind === 'bug') {
@@ -86,8 +140,17 @@ function toDetailItem(kind, source) {
       id: source.id || '—',
       title: source.title || source.summary || 'Titre indisponible',
       description: source.description || null,
-      tone: source.severity === 'Critical' ? 'critical' : 'warning',
-      meta: Object.freeze(compact([source.platform, source.severity, source.status])),
+      tone: source.severity === 'Critical' ? 'critical' : source.source === 'jira' && !source.severity ? 'info' : 'warning',
+      meta: Object.freeze(source.source === 'jira' ? compact([
+        source.platform,
+        source.jiraStatus,
+        `Priorité Jira : ${source.priority || 'Indisponible'}`,
+        `Sévérité : ${source.severity || 'Indisponible'}`,
+        `Impact métier : ${source.impact || 'Indisponible'}`,
+        `Environnement : ${source.environment || 'Indisponible'}`,
+        `SLA : ${source.targetDays ?? 'Indisponible'}`,
+        `Ticket lié : ${source.linkedTicket || 'Indisponible'}`,
+      ]) : compact([source.platform, source.severity, source.status])),
       linkedTicket: source.linkedTicket || null,
       recommendation: source.recommendation || null,
     });
@@ -113,8 +176,8 @@ function toDetailItem(kind, source) {
     meta: Object.freeze(compact([
       source.platform,
       source.status,
-      Number.isFinite(Number(source.points ?? source.storyPoints))
-        ? `${Number(source.points ?? source.storyPoints)} points`
+      finiteMetric(source.points ?? source.storyPoints) !== null
+        ? `${finiteMetric(source.points ?? source.storyPoints)} points`
         : null,
       source.assignee,
     ])),
@@ -184,6 +247,20 @@ function buildMatrixItemDetail(item, data) {
   const linkedTicket = item.kind === 'bug' && item.data?.linkedTicket
     ? (data.tickets || []).find((ticket) => String(ticket.id) === String(item.data.linkedTicket))
     : null;
+  if (data.source === 'jira') {
+    return Object.freeze({
+      type: 'matrix',
+      mode: 'live-prioritization',
+      eyebrow: 'Priorisation des éléments à surveiller',
+      title: item.title,
+      priority: item.data.priority || null,
+      priorityLevel: item.priorityLevel,
+      followUpLevel: item.followUpLevel,
+      jiraStatus: item.jiraStatus,
+      criteria: item.criteria,
+      items: uniqueDetailItems([sourceItem, toDetailItem('ticket', linkedTicket)]),
+    });
+  }
   return Object.freeze({
     type: 'matrix',
     eyebrow: 'Matrice Impact × Urgence',
@@ -194,15 +271,16 @@ function buildMatrixItemDetail(item, data) {
   });
 }
 
-function platformView(metric, label, service) {
-  const blockage = service.calculateBlockage(metric.ticketsBlocked, metric.totalTickets);
+function platformView(metric, label, service, source) {
+  const blockage = service.calculateBlockage(metric.ticketsBlocked, metric.totalTickets, { requireTickets: source === 'jira' });
   const reliability = service.calculateDeliveryReliability(metric);
-  const quality = service.calculateQuality(metric.openBugs, metric.totalTickets);
+  const quality = service.calculateQuality(metric.openBugs, metric.totalTickets, { requireTickets: source === 'jira' });
   return Object.freeze({
     label,
     completion: metric.completionRate,
     reliability,
     quality,
+    qualityLabel: source === 'jira' ? 'Qualité (bugs ouverts)' : 'Qualité',
     blockage,
     delivered: metric.deliveredStoryPoints,
     remaining: metric.remainingStoryPoints,
@@ -212,10 +290,12 @@ function platformView(metric, label, service) {
   });
 }
 
-function historyLabel(data, metrics, historyState) {
+function historyLabel(data, metrics, historyState, context) {
   if (data.source === 'jira') {
+    const expectedKey = createHistoryContextKey(createHistoryRequest(data, context));
+    if (historyState?.contextKey !== expectedKey) return 'Aucune mesure antérieure compatible';
     const value = historyState?.history?.previous?.capturedAtUtc;
-    if (!value) return 'Aucune mesure antérieure compatible';
+    if (!value || !Number.isFinite(new Date(value).getTime())) return 'Aucune mesure antérieure compatible';
     return `Snapshot du ${new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))}`;
   }
   if (!metrics.previousSprints.length) return 'Aucun sprint antérieur';
@@ -240,13 +320,14 @@ function buildVariations(data, context, metrics, historyState, service) {
   const values = {
     completion: metrics.kpis.completionRate,
     reliability: service.calculateDeliveryReliability(metrics.kpis),
-    quality: service.calculateQuality(metrics.kpis.openBugs, metrics.kpis.totalTickets),
-    blockage: service.calculateBlockage(metrics.kpis.ticketsBlocked, metrics.kpis.totalTickets),
+    quality: service.calculateQuality(metrics.kpis.openBugs, metrics.kpis.totalTickets, { requireTickets: data.source === 'jira' }),
+    blockage: service.calculateBlockage(metrics.kpis.ticketsBlocked, metrics.kpis.totalTickets, { requireTickets: data.source === 'jira' }),
   };
   return Object.freeze(Object.entries(values).map(([key, value]) => Object.freeze({
     key,
+    label: key === 'quality' && data.source === 'jira' ? 'Qualité (bugs ouverts)' : undefined,
     value,
-    variation: variations[key],
+    variation: key === 'quality' && value === null ? null : variations[key],
   })));
 }
 
@@ -260,8 +341,8 @@ function buildAnalysisMetrics(data, context, historyState, dashboardMetrics = nu
   const health = service.calculateHealth(metrics.kpis);
   const alerts = buildDashboardAlerts(data, metrics, context);
   const platforms = Object.freeze([
-    platformView(metrics.platformKpis.Web, 'Web', service),
-    platformView(metrics.platformKpis.Mobile, 'Mobile', service),
+    platformView(metrics.platformKpis.Web, 'Web', service, data.source),
+    platformView(metrics.platformKpis.Mobile, 'Mobile', service, data.source),
   ].filter((platform) => context.scope === 'All' || platform.label === context.scope));
 
   return Object.freeze({
@@ -270,7 +351,7 @@ function buildAnalysisMetrics(data, context, historyState, dashboardMetrics = nu
     health,
     factors: Object.freeze(forecast.factors.map((factor) => Object.freeze({ ...factor }))),
     variations: buildVariations(data, context, metrics, historyState, service),
-    comparisonLabel: historyLabel(data, metrics, historyState),
+    comparisonLabel: historyLabel(data, metrics, historyState, context),
     platforms,
     matrix: buildMatrix(data, metrics, context),
     recommendations: alerts,
@@ -281,8 +362,8 @@ function buildAnalysisMetrics(data, context, historyState, dashboardMetrics = nu
       remainingStoryPoints: metrics.kpis.remainingStoryPoints,
       completion: metrics.kpis.completionRate,
       reliability: service.calculateDeliveryReliability(metrics.kpis),
-      quality: service.calculateQuality(metrics.kpis.openBugs, metrics.kpis.totalTickets),
-      blockage: service.calculateBlockage(metrics.kpis.ticketsBlocked, metrics.kpis.totalTickets),
+      quality: service.calculateQuality(metrics.kpis.openBugs, metrics.kpis.totalTickets, { requireTickets: data.source === 'jira' }),
+      blockage: service.calculateBlockage(metrics.kpis.ticketsBlocked, metrics.kpis.totalTickets, { requireTickets: data.source === 'jira' }),
     }),
   });
 }

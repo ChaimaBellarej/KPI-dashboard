@@ -17,7 +17,8 @@ function formatTrend(variation) {
 }
 
 function KpiCard({ card, onOpen }) {
-  const animatedValue = useCountUp(card.value, !card.textual);
+  const displayValue = card.value === null || card.value === undefined ? '—' : card.value;
+  const animatedValue = useCountUp(displayValue, !card.textual && card.available !== false);
   const state = stateStyles[card.statusTone] || stateStyles.neutral;
   const showState = !card.textual && card.statusTone !== 'neutral' && card.status;
   const gauge = card.gauge;

@@ -16,6 +16,7 @@ import useKpiThresholds from '../hooks/useKpiThresholds';
 import useSprintAiAnalysis from '../hooks/useSprintAiAnalysis';
 import { buildAnalysisAlertDetail, buildAnalysisMetrics, buildMatrixItemDetail } from '../services/analysisMetrics';
 import { calculateDashboardMetrics } from '../services/dashboardMetrics';
+import { canEvaluateDashboardContext } from '../services/dashboardAlerts';
 
 const retryButton = 'tw-button px-[11px] py-compact border border-border rounded-compact bg-surface font-sans text-foreground text-button font-[750] cursor-pointer';
 const sourceBadge = 'shrink-0 px-[9px] py-[7px] border border-[#d4e7c4] rounded-compact bg-[#f5faef] text-[#397708] text-badge transition-colors duration-[180ms] max-[700px]:self-start';
@@ -77,7 +78,7 @@ function AnalysisPage() {
       <SprintComparison variations={analysis.variations} comparisonLabel={analysis.comparisonLabel} loading={historyState.status === 'loading'} />
       <PlatformComparison key={`platform-${contextKey}`} platforms={analysis.platforms} activeScope={filters.context.scope} />
       <ImpactUrgencyMatrix matrix={analysis.matrix} selectionLabel={sprintLabel} onOpenItem={(item) => setActiveDetail(buildMatrixItemDetail(item, data))} />
-      <AnalysisRecommendations recommendations={analysis.recommendations} detailedAvailable={analysis.matrix.available} onOpenAlert={(alert) => setActiveDetail(buildAnalysisAlertDetail(alert, data, analysis.metrics, filters.context))} />
+      <AnalysisRecommendations metrics={analysis.metrics} recommendations={analysis.recommendations} detailedAvailable={analysis.matrix.available} evaluationAvailable={canEvaluateDashboardContext(analysis.metrics)} onOpenAlert={(alert) => setActiveDetail(buildAnalysisAlertDetail(alert, data, analysis.metrics, filters.context))} />
       <SprintAiAnalysis
         state={aiAnalysis}
         open={aiDrawerOpen}

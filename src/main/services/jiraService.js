@@ -82,10 +82,13 @@ async function getPaginatedValues(pathname, query = {}) {
     const pageValues = Array.isArray(page?.values) ? page.values : [];
     values.push(...pageValues);
     const total = Number(page?.total);
+    const hasTotal = page?.total !== null && page?.total !== undefined && Number.isFinite(total);
+    // Jira may cap maxResults below the requested page size. Honour its pagination metadata.
     isLast = page?.isLast === true
       || pageValues.length === 0
-      || pageValues.length < PAGE_SIZE
-      || (Number.isFinite(total) && total > 0 && values.length >= total);
+      || (hasTotal && values.length >= total)
+      || (page?.isLast !== false && !hasTotal
+        && pageValues.length < (Number(page?.maxResults) || PAGE_SIZE));
     startAt += pageValues.length;
   }
   return values;
@@ -123,12 +126,32 @@ function resolveFieldIds(fields, config) {
 }
 
 async function getBoards(projectKey) {
-  return getPaginatedValues('/rest/agile/1.0/board', { projectKeyOrId: projectKey, type: 'scrum' });
+  return getPaginatedValues('/rest/agile/1.0/board', { projectKeyOrId: projectKey });
 }
 
 async function getSprints(boardId) {
   if (!boardId) return [];
   return (await getPaginatedValues(`/rest/agile/1.0/board/${encodeURIComponent(boardId)}/sprint`)).map(normalizeSprint);
+}
+
+async function discoverBoardSprints(boards) {
+  let emptyBoard = null;
+  for (const board of boards) {
+    try {
+      // A board type (including "simple") is not proof of sprint support.
+      const sprints = await getSprints(board.id);
+      if (sprints.length) return { board, sprints };
+      emptyBoard ||= board;
+    } catch (error) {
+      console.warn(
+        `[Jira] Sprints du tableau ${board.id} inaccessibles (${error.code || 'JIRA_ERROR'}).`,
+      );
+      // Only board-specific failures justify trying the next candidate.
+      // Do not multiply requests after an authentication, network or rate-limit failure.
+      if (![400, 403, 404].includes(error.status)) break;
+    }
+  }
+  return { board: emptyBoard || boards[0] || null, sprints: [] };
 }
 
 async function searchIssues(jql, fieldIds) {
@@ -218,28 +241,24 @@ async function getProjectData(requestedProjectKey) {
       + 'La récupération des tickets continue et le fallback Sprint sera utilisé si possible.',
     );
   }
-  const selectedBoard = config.boardId
+  const configuredBoard = config.boardId
     ? boards.find((board) => String(board.id) === String(config.boardId))
-    : boards[0];
-  if (config.boardId && boardsRequestSucceeded && !selectedBoard) {
+    : null;
+  if (config.boardId && boardsRequestSucceeded && !configuredBoard) {
     const error = new Error(`Le tableau Jira ${config.boardId} est introuvable pour le projet ${project.key}.`);
     error.code = 'JIRA_BOARD_NOT_FOUND';
     throw error;
   }
 
-  const agileSprintsRequest = selectedBoard?.id
-    ? getSprints(selectedBoard.id).catch((error) => {
-      console.warn(
-        `[Jira] Impossible de récupérer les sprints Agile (${error.code || error.message}). `
-        + 'La récupération des tickets continue et le fallback Sprint sera utilisé si possible.',
-      );
-      return [];
-    })
-    : Promise.resolve([]);
-  const [agileSprints, rawIssues] = await Promise.all([
-    agileSprintsRequest,
+  // Keep the former Scrum preference and single-board scope. An explicit choice is never bypassed.
+  const candidates = config.boardId
+    ? [configuredBoard].filter(Boolean)
+    : [...boards.filter((board) => board.type === 'scrum'), ...boards.filter((board) => board.type !== 'scrum')];
+  const [discovery, rawIssues] = await Promise.all([
+    discoverBoardSprints(candidates),
     searchIssues(`project = "${escapeJqlValue(project.key)}" ORDER BY created DESC`, fieldIds),
   ]);
+  const { board: selectedBoard, sprints: agileSprints } = discovery;
   const normalizedIssues = rawIssues.map((issue) => normalizeIssue(issue, fieldIds));
   const epics = normalizedIssues.filter((issue) => issue.isEpic);
   const tickets = normalizedIssues.filter((issue) => !issue.isEpic);

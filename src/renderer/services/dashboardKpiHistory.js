@@ -69,6 +69,7 @@ function riskVariation(metrics, previousKpis, performance, comparisonLabel) {
     daysRemaining: metrics.daysRemaining,
   });
   const previous = performance.calculateDeliveryForecast(previousKpis, { isActive: false });
+  if (!current.available || !previous.available) return unavailableVariation();
   const delta = current.riskScore - previous.riskScore;
   const trend = delta === 0 ? 'stable' : delta < 0 ? 'improved' : 'declined';
   return createVariation(delta, trend, comparisonLabel);
@@ -102,7 +103,24 @@ function buildDashboardKpiVariations(data, context, metrics, historyState) {
     const unavailable = Object.fromEntries([...Object.keys(cardMetrics), 'risk'].map((id) => [id, unavailableVariation()]));
     return Object.freeze(unavailable);
   }
-  return mapHistoryToVariations(historyState.history, metrics, 'vs snapshot précédent');
+  const variations = mapHistoryToVariations(historyState.history, metrics, 'vs snapshot précédent');
+  const current = {
+    ...enrichKpis(metrics.kpis, getServices().performance),
+    blockageRate: getServices().performance.calculateBlockage(metrics.kpis.ticketsBlocked, metrics.kpis.totalTickets, { requireTickets: true }),
+    qualityRate: getServices().performance.calculateQuality(metrics.kpis.openBugs, metrics.kpis.totalTickets, { requireTickets: true }),
+  };
+  return Object.freeze({
+    ...Object.fromEntries(Object.entries(cardMetrics).map(([card, metric]) => {
+      const value = current[metric];
+      const captured = historyState.history.current?.kpis?.[metric];
+      // A stored delta describes two snapshots, not newer or incomplete loaded data.
+      const compatible = value !== null && value !== undefined && Number.isFinite(Number(value))
+        && captured !== null && captured !== undefined && Number(value) === Number(captured);
+      return [card, compatible ? variations[card] : unavailableVariation()];
+    })),
+    // Historical snapshots do not store the deadline inputs needed to compare this score.
+    risk: unavailableVariation(),
+  });
 }
 
 export { buildDashboardKpiVariations, createHistoryContextKey, createHistoryRequest };

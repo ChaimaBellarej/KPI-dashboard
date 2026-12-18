@@ -6,7 +6,7 @@ import LoginPage from './pages/LoginPage';
 import SettingsPage from './pages/SettingsPage';
 import TeamPage from './pages/TeamPage';
 import { DashboardDataProvider } from './contexts/DashboardDataContext';
-import { getAppInfo, getCurrentUser, login, logout } from './services/electronApi';
+import { getCurrentUser, login, logout } from './services/electronApi';
 
 const pages = Object.freeze({
   dashboard: DashboardPage,
@@ -16,16 +16,11 @@ const pages = Object.freeze({
 });
 
 function App() {
-  const [appInfo, setAppInfo] = useState({ bridgeAvailable: false, version: null });
   const [authState, setAuthState] = useState({ status: 'checking', user: null, message: '' });
   const [activePage, setActivePage] = useState('dashboard');
 
   useEffect(() => {
     let active = true;
-
-    getAppInfo().then((info) => {
-      if (active) setAppInfo(info);
-    });
 
     getCurrentUser().then((user) => {
       if (!active) return;
@@ -66,7 +61,6 @@ function App() {
     <DashboardDataProvider>
       <ProtectedLayout
         activePage={activePage}
-        appVersion={appInfo.version}
         user={authState.user}
         onNavigate={setActivePage}
         onLogout={handleLogout}

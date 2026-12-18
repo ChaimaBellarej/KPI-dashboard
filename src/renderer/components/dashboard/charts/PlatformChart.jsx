@@ -31,17 +31,20 @@ function PlatformChart({ platforms }) {
       </header>
       <div className="react-platform-chart mt-panel grid gap-5">
         {platforms.map((platform) => {
-          const hasData = platform.totalTickets > 0 || platform.plannedStoryPoints > 0;
+          const storyPointsAvailable = platform.completionRate !== null && platform.completionRate !== undefined;
+          const hasData = platform.totalTickets > 0;
           const tone = platformTones[platform.name] || platformTones.Web;
           return (
             <div className={`react-platform-row is-${platform.name.toLowerCase()}${hasData ? '' : ' is-empty'}`} key={platform.name}>
               <div className="flex items-center justify-between gap-control">
                 <span className={`inline-flex items-center gap-[6px] text-label font-[750] ${tone.label}`}><AppIcon name={platform.name === 'Web' ? 'web' : 'mobile'} size={15} />{platform.name}</span>
-                <strong className="text-body">{platform.completionRate} %</strong>
+                <strong className="text-body">{storyPointsAvailable ? `${platform.completionRate} %` : '—'}</strong>
               </div>
-              <progress className={`mt-2 mb-[5px] h-2 w-full overflow-hidden rounded-pill border-0 bg-[#edf0ea] appearance-none ${hasData ? '' : 'opacity-55'}`} max="100" value={platform.completionRate}>{platform.completionRate} %</progress>
+              {storyPointsAvailable && <progress className={`mt-2 mb-[5px] h-2 w-full overflow-hidden rounded-pill border-0 bg-[#edf0ea] appearance-none ${hasData ? '' : 'opacity-55'}`} max="100" value={platform.completionRate}>{platform.completionRate} %</progress>}
               <small className={`${hasData ? 'text-muted' : 'text-subtle'} text-[9px]`}>{hasData
-                ? `${platform.deliveredStoryPoints} / ${platform.plannedStoryPoints} points livrés`
+                ? storyPointsAvailable
+                  ? `${platform.deliveredStoryPoints} / ${platform.plannedStoryPoints} points livrés`
+                  : 'Story Points indisponibles'
                 : `Aucune donnée ${platform.name}`}</small>
             </div>
           );

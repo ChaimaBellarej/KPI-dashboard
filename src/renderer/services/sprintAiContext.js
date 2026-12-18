@@ -1,4 +1,4 @@
-import { buildTeamMembers } from './teamMetrics';
+import { buildTeamMembers, buildScopedGithubSummary } from './teamMetrics';
 import { getAnalysisContextItems } from './analysisMetrics';
 
 function nullable(value) {
@@ -11,8 +11,10 @@ function finiteOrNull(value) {
   return Number.isFinite(numeric) ? numeric : null;
 }
 
-function sumAvailable(items, key) {
-  const values = items.map((item) => finiteOrNull(item?.[key])).filter((value) => value !== null);
+function sumAvailable(items, key, requireComplete = false) {
+  const allValues = items.map((item) => finiteOrNull(item?.[key]));
+  if (requireComplete && allValues.some((value) => value === null)) return null;
+  const values = allValues.filter((value) => value !== null);
   return values.length ? values.reduce((total, value) => total + value, 0) : null;
 }
 
@@ -106,7 +108,7 @@ function buildSprintAiContext(data, context, analysis) {
     importantBugs: Object.freeze(importantBugs.map((bug) => Object.freeze({
       key: nullable(bug.key || bug.id),
       title: nullable(bug.summary || bug.title),
-      status: nullable(bug.status),
+      status: nullable(bug.jiraStatus || bug.status),
       severity: nullable(bug.severity),
       priority: nullable(bug.priority),
       ageDays: finiteOrNull(bug.ageDays),
@@ -125,13 +127,14 @@ function buildSprintAiContext(data, context, analysis) {
       memberCount: members.length,
       assignedTickets: sumAvailable(members, 'jiraAssignedTickets'),
       completedTickets: sumAvailable(members, 'jiraCompletedTickets'),
-      completedStoryPoints: sumAvailable(members, 'completedStoryPoints'),
+      completedStoryPoints: sumAvailable(members, 'completedStoryPoints', data.source === 'jira'),
       authoredCommits: sumAvailable(members, 'authoredCommits'),
       mergeCommits: sumAvailable(members, 'mergeCommits'),
       pullRequests: sumAvailable(members, 'pullRequests'),
       mergedPullRequests: sumAvailable(members, 'mergedPullRequests'),
       reviews: sumAvailable(members, 'reviews'),
       approvals: sumAvailable(members, 'approvals'),
+      ...(data.source === 'jira' ? buildScopedGithubSummary(data, context) : {}),
     }),
   });
 }

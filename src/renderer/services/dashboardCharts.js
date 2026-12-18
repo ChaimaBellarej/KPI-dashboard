@@ -10,6 +10,12 @@ function number(value) {
   return Number.isFinite(Number(value)) ? Number(value) : 0;
 }
 
+function numberOrNull(value) {
+  return value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
+    ? Number(value)
+    : null;
+}
+
 function buildDashboardCharts(metrics, scope) {
   const statuses = statusDefinitions.map((definition) => Object.freeze({
     ...definition,
@@ -21,9 +27,10 @@ function buildDashboardCharts(metrics, scope) {
     const values = metrics.platformKpis[name];
     return Object.freeze({
       name,
-      completionRate: number(values?.completionRate),
-      plannedStoryPoints: number(values?.plannedStoryPoints),
-      deliveredStoryPoints: number(values?.deliveredStoryPoints),
+      completionRate: numberOrNull(values?.completionRate),
+      plannedStoryPoints: numberOrNull(values?.plannedStoryPoints),
+      deliveredStoryPoints: numberOrNull(values?.deliveredStoryPoints),
+      storyPointsStatus: values?.storyPointsStatus || (values?.storyPointsComplete === false ? 'unavailable' : 'complete'),
       totalTickets: number(values?.totalTickets),
     });
   });

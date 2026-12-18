@@ -1,9 +1,18 @@
 import AppIcon from '../AppIcon';
 
-function formatDate(value) {
-  if (!value) return null;
+function parseSprintDate(value) {
+  if (!(value instanceof Date) && (typeof value !== 'string' || !value.trim())) return null;
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
+  if (!Number.isFinite(date.getTime())) return null;
+  // JavaScript silently rolls ISO dates such as February 30 into the next month.
+  const calendarDay = typeof value === 'string' ? value.trim().match(/^(\d{4}-\d{2}-\d{2})(?:T|$)/)?.[1] : null;
+  if (calendarDay && new Date(`${calendarDay}T00:00:00Z`).toISOString().slice(0, 10) !== calendarDay) return null;
+  return date;
+}
+
+function formatDate(value) {
+  const date = parseSprintDate(value);
+  if (!date) return null;
   return new Intl.DateTimeFormat('fr-FR', {
     day: '2-digit',
     month: 'short',
@@ -34,6 +43,8 @@ function normalizeSprintState(value) {
 }
 
 function getSprintPeriod(sprints) {
+  // Do not present the dates of only some sprints as the full selection period.
+  if (sprints.length > 1 && !getSprintDuration(sprints)) return 'Dates non renseignées';
   const starts = sprints.map((sprint) => sprint.startDate).filter(Boolean).sort();
   const ends = sprints.map((sprint) => sprint.endDate).filter(Boolean).sort();
   const start = formatDate(starts[0]);
@@ -45,11 +56,13 @@ function getSprintPeriod(sprints) {
 }
 
 function getSprintDuration(sprints) {
-  const starts = sprints.map((sprint) => new Date(sprint.startDate)).filter((date) => !Number.isNaN(date.getTime()));
-  const ends = sprints.map((sprint) => new Date(sprint.endDate)).filter((date) => !Number.isNaN(date.getTime()));
-  if (!starts.length || !ends.length) return null;
-  const start = Math.min(...starts.map((date) => date.getTime()));
-  const end = Math.max(...ends.map((date) => date.getTime()));
+  const dates = sprints.map((sprint) => ({
+    start: parseSprintDate(sprint.startDate),
+    end: parseSprintDate(sprint.endDate),
+  }));
+  if (!dates.length || dates.some(({ start, end }) => !start || !end || end < start)) return null;
+  const start = Math.min(...dates.map(({ start }) => start.getTime()));
+  const end = Math.max(...dates.map(({ end }) => end.getTime()));
   const weeks = Math.max(1, Math.ceil((end - start) / (7 * 24 * 60 * 60 * 1000)));
   return `${weeks} semaine${weeks > 1 ? 's' : ''}`;
 }
@@ -110,7 +123,7 @@ function DashboardContextBanner({ data, context, metrics, synchronizedAt }) {
 
       <dl className={contextFacts}>
         <div className={contextFact}><dt className={contextFactLabel}><AppIcon className={factIcon} name="folder" size={15} />Projet</dt><dd className={contextFactValue}>{projectName}</dd></div>
-        <div className={contextFact}><dt className={contextFactLabel}><AppIcon className={factIcon} name="calendar" size={15} />Période</dt><dd className={contextFactValue}>{getSprintPeriod(sprints)}{sprintDuration && <small className="block mt-[3px] text-muted text-small font-normal">{sprintDuration}</small>}</dd></div>
+        <div className={contextFact}><dt className={contextFactLabel}><AppIcon className={factIcon} name="calendar" size={15} />Période</dt><dd className={contextFactValue}>{getSprintPeriod(sprints)}<small className="block mt-[3px] text-muted text-small font-normal">{sprintDuration || 'Durée indisponible'}</small></dd></div>
         <div className={contextFact}><dt className={contextFactLabel}><AppIcon className={factIcon} name="web" size={15} />Périmètre</dt><dd className={contextFactValue}>{scopeLabel}</dd></div>
         <div className={contextFact} title={lastRefresh ? `Dernière actualisation : ${lastRefresh}` : undefined}><dt className={contextFactLabel}><AppIcon className={factIcon} name="ticket" size={15} />Tickets</dt><dd className="m-0 text-[#285f04] text-[28px] font-bold leading-none">{metrics.kpis.totalTickets}</dd></div>
       </dl>

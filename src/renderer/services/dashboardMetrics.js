@@ -18,7 +18,12 @@ function calculateDashboardMetrics(data, context) {
   const safeSprints = selectedSprints.length ? selectedSprints : data.sprints.slice(0, 1);
   const selectedEpic = data.epics.find((epic) => String(epic.id) === String(context.epicId)) || data.epics[0] || null;
   const service = getPerformanceService();
-  const metricOptions = { epicId: selectedEpic?.id || null, strictEpic: data.source === 'jira' };
+  const metricOptions = {
+    epicId: selectedEpic?.id || null,
+    strictEpic: data.source === 'jira',
+    strictSprint: data.source === 'jira',
+    emptyCompletionAsZero: data.source !== 'jira',
+  };
   const metricSets = safeSprints.map((sprint) => service.getSprintPlatformMetrics(data, sprint, metricOptions));
   const platformKpis = Object.freeze({
     All: service.aggregateMetrics(metricSets.map((metrics) => metrics.All), 'All'),
@@ -48,6 +53,7 @@ function calculateDashboardMetrics(data, context) {
   });
 
   return Object.freeze({
+    source: data.source,
     kpis,
     platformKpis,
     previousKpis,
@@ -56,8 +62,14 @@ function calculateDashboardMetrics(data, context) {
     summary,
     selectedEpic,
     selectedSprints: Object.freeze(safeSprints),
-    isCurrentSprint: includesCurrentSprint,
-    daysRemaining: includesCurrentSprint ? Number(data.currentSprint?.daysRemaining || 0) : 0,
+    isCurrentSprint: includesCurrentSprint
+      && (data.source !== 'jira' || data.currentSprint?.state === 'active'),
+    daysRemaining: includesCurrentSprint
+      && data.currentSprint?.daysRemaining !== null
+      && data.currentSprint?.daysRemaining !== undefined
+      && Number.isFinite(Number(data.currentSprint.daysRemaining))
+      ? Number(data.currentSprint.daysRemaining)
+      : null,
   });
 }
 

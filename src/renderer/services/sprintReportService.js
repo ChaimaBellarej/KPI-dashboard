@@ -1,5 +1,5 @@
 import '../../shared/kpiCalculator.js';
-import { buildTeamMembers } from './teamMetrics';
+import { buildTeamMembers, buildScopedGithubSummary } from './teamMetrics';
 import { exportSprintReport } from './electronApi';
 
 function getCalculator() {
@@ -41,10 +41,12 @@ function buildSprintReportModel({ data, context, metrics, cards, alerts }) {
   const selectionOptions = {
     epicId: metrics.selectedEpic?.id || null,
     strictEpic: data.source === 'jira',
+    strictSprint: data.source === 'jira',
   };
   const tickets = calculator.selectScopedItems(data.tickets || [], sprint.id, context.scope, selectionOptions);
   const bugs = calculator.selectScopedItems(data.bugs || [], sprint.id, context.scope, selectionOptions);
   const members = buildTeamMembers(data, { ...context, sprintIds: [sprintId] });
+  const collectiveGithub = data.source === 'jira' ? buildScopedGithubSummary(data, context) : null;
   const openBugs = bugs.filter((bug) => bug.status !== 'Closed');
   const reportAlerts = (alerts || []).map(compactAlert);
 
@@ -104,7 +106,7 @@ function buildSprintReportModel({ data, context, metrics, cards, alerts }) {
         assignee: bug.assignee || null,
         priority: bug.priority || null,
         severity: bug.severity || null,
-        status: bug.status || null,
+        status: bug.jiraStatus || bug.status || null,
       }))),
     }),
     team: Object.freeze(members.map((member) => Object.freeze({
@@ -124,7 +126,14 @@ function buildSprintReportModel({ data, context, metrics, cards, alerts }) {
       testsSuccessRate: numberOrNull(member.testsSuccessRate),
       status: member.attention?.label || null,
     }))),
-    github: Object.freeze({
+    github: Object.freeze(collectiveGithub ? {
+      commits: collectiveGithub.authoredCommits,
+      mergeCommits: collectiveGithub.mergeCommits,
+      pullRequests: collectiveGithub.pullRequests,
+      mergedPullRequests: collectiveGithub.mergedPullRequests,
+      reviews: collectiveGithub.reviews,
+      approvals: collectiveGithub.approvals,
+    } : {
       commits: sumAvailable(members, 'authoredCommits'),
       mergeCommits: sumAvailable(members, 'mergeCommits'),
       pullRequests: sumAvailable(members, 'pullRequests'),

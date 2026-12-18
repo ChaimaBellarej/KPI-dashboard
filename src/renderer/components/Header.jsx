@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getNavigationItem } from '../navigation';
+import { useSharedDashboardData } from '../contexts/DashboardDataContext';
 import useActiveAlerts from '../hooks/useActiveAlerts';
 import AppIcon from './AppIcon';
 import NotificationBell from './notifications/NotificationBell';
@@ -7,8 +8,19 @@ import NotificationBell from './notifications/NotificationBell';
 const avatarClass = 'react-avatar size-9 inline-grid place-items-center shrink-0 rounded-full bg-[#171a17] text-white text-[11px] font-sans font-extrabold';
 const userMenuButton = 'tw-button w-full min-h-[39px] flex items-center gap-[10px] py-0 px-[10px] border-0 rounded-control bg-transparent text-muted text-[12px] font-sans font-[650] cursor-pointer hover:not-disabled:bg-background hover:not-disabled:text-foreground focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-wait';
 
-function formatToday() {
-  const text = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date());
+export function formatHeaderDate(data, now = new Date()) {
+  if (!data) return '—';
+  const options = { weekday: 'short', day: 'numeric', month: 'short' };
+  let date = now;
+  if (data.source === 'mock') {
+    const { endDate, daysRemaining } = data.currentSprint || {};
+    if (!endDate || !Number.isInteger(daysRemaining)) return '—';
+    date = new Date(endDate);
+    if (!Number.isFinite(date.getTime())) return '—';
+    date.setUTCDate(date.getUTCDate() - daysRemaining);
+    options.timeZone = 'UTC';
+  }
+  const text = new Intl.DateTimeFormat('fr-FR', options).format(date);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -25,6 +37,7 @@ function Header({ activePage, user, onNavigate, onLogout }) {
   const userAreaRef = useRef(null);
   const notificationAreaRef = useRef(null);
   const alertState = useActiveAlerts();
+  const { data } = useSharedDashboardData();
   const currentPage = getNavigationItem(activePage);
   const displayName = user.displayName || user.username || 'Administrateur';
 
@@ -76,7 +89,7 @@ function Header({ activePage, user, onNavigate, onLogout }) {
       <div>
         <div className="flex items-center gap-[10px]">
           <h1 key={activePage} className="ui-enter m-0 text-[24px] font-semibold leading-[1.25] tracking-[-0.025em] max-[700px]:text-[19px]">{currentPage.label}</h1>
-          <span className="inline-flex items-center gap-[5px] py-[4px] px-[9px] rounded-pill bg-brand-soft text-[#397708] text-secondary font-[650] leading-none whitespace-nowrap max-[700px]:hidden"><AppIcon name="calendar" size={12} />{formatToday()}</span>
+          <span className="inline-flex items-center gap-[5px] py-[4px] px-[9px] rounded-pill bg-brand-soft text-[#397708] text-secondary font-[650] leading-none whitespace-nowrap max-[700px]:hidden"><AppIcon name="calendar" size={12} />{formatHeaderDate(data)}</span>
         </div>
         <p className="mt-[5px] mb-0 text-muted text-page-subtitle leading-[1.55] max-[700px]:hidden">{currentPage.description}</p>
       </div>

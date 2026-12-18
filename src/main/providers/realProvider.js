@@ -2,16 +2,22 @@ const jiraService = require('../services/jiraService');
 const githubService = require('../services/githubService');
 const { toDashboardData } = require('../services/jiraDashboardAdapter');
 const { linkJiraAndGitHub } = require('../services/jiraGithubLinkService');
+const { getJiraGithubConfig } = require('../config/jiraGithubConfig');
 
 async function getDashboardData() {
+  const configuredProjectKey = jiraService.getConfigurationStatus().projectKey;
+  const { userMappings } = getJiraGithubConfig();
   const [jiraData, githubData] = await Promise.all([
     jiraService.getProjectData(),
-    githubService.getRepositoryData(),
+    githubService.getRepositoryData(configuredProjectKey),
   ]);
   const linkedData = linkJiraAndGitHub({
+    projectKey: jiraData.project?.key,
     tickets: jiraData.tickets,
+    branches: githubData.branches,
     commits: githubData.commits,
     pullRequests: githubData.pullRequests,
+    userMappings,
   });
 
   return toDashboardData(
